@@ -23,6 +23,7 @@ abstract class Payment
     required this.currency,
     required this.status,
     required this.createdAt,
+    this.userId,
   });
 
   factory Payment({
@@ -32,6 +33,7 @@ abstract class Payment
     required String currency,
     required _ibsopln7.PaymentStatus status,
     required DateTime createdAt,
+    _is.UuidValue? userId,
   }) = _PaymentImpl;
 
   factory Payment.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -46,6 +48,9 @@ abstract class Payment
       createdAt: _is.DateTimeJsonExtension.fromJson(
         jsonSerialization['createdAt'],
       ),
+      userId: jsonSerialization['userId'] == null
+          ? null
+          : _is.UuidValueJsonExtension.fromJson(jsonSerialization['userId']),
     );
   }
 
@@ -66,6 +71,8 @@ abstract class Payment
 
   DateTime createdAt;
 
+  _is.UuidValue? userId;
+
   @override
   _is.Table<int?> get table => t;
 
@@ -79,6 +86,7 @@ abstract class Payment
     String? currency,
     _ibsopln7.PaymentStatus? status,
     DateTime? createdAt,
+    _is.UuidValue? userId = const _is.$UndefinedUuidValue(),
   });
   @override
   Map<String, dynamic> toJson() {
@@ -90,6 +98,7 @@ abstract class Payment
       'currency': currency,
       'status': status.toJson(),
       'createdAt': createdAt.toJson(),
+      if (userId != null) 'userId': userId?.toJson(),
     };
   }
 
@@ -103,6 +112,7 @@ abstract class Payment
       'currency': currency,
       'status': status.toJson(),
       'createdAt': createdAt.toJson(),
+      if (userId != null) 'userId': userId?.toJson(),
     };
   }
 
@@ -144,6 +154,7 @@ class _PaymentImpl extends Payment {
     required String currency,
     required _ibsopln7.PaymentStatus status,
     required DateTime createdAt,
+    _is.UuidValue? userId,
   }) : super._(
          id: id,
          stripeId: stripeId,
@@ -151,6 +162,7 @@ class _PaymentImpl extends Payment {
          currency: currency,
          status: status,
          createdAt: createdAt,
+         userId: userId,
        );
 
   /// Returns a shallow copy of this [Payment]
@@ -164,6 +176,7 @@ class _PaymentImpl extends Payment {
     String? currency,
     _ibsopln7.PaymentStatus? status,
     DateTime? createdAt,
+    _is.UuidValue? userId = const _is.$UndefinedUuidValue(),
   }) {
     return Payment(
       id: id is int? ? id : this.id,
@@ -172,6 +185,7 @@ class _PaymentImpl extends Payment {
       currency: currency ?? this.currency,
       status: status ?? this.status,
       createdAt: createdAt ?? this.createdAt,
+      userId: userId is _is.UndefinedSentinel ? this.userId : userId,
     );
   }
 }
@@ -206,6 +220,12 @@ class PaymentUpdateTable extends _is.UpdateTable<PaymentTable> {
         table.createdAt,
         value,
       );
+
+  _is.ColumnValue<_is.UuidValue, _is.UuidValue> userId(_is.UuidValue? value) =>
+      _is.ColumnValue(
+        table.userId,
+        value,
+      );
 }
 
 class PaymentTable extends _is.Table<int?> {
@@ -232,6 +252,10 @@ class PaymentTable extends _is.Table<int?> {
       'createdAt',
       this,
     );
+    userId = _is.ColumnUuid(
+      'userId',
+      this,
+    );
   }
 
   late final PaymentUpdateTable updateTable;
@@ -246,6 +270,8 @@ class PaymentTable extends _is.Table<int?> {
 
   late final _is.ColumnDateTime createdAt;
 
+  late final _is.ColumnUuid userId;
+
   @override
   List<_is.Column> get columns => [
     id,
@@ -254,6 +280,7 @@ class PaymentTable extends _is.Table<int?> {
     currency,
     status,
     createdAt,
+    userId,
   ];
 }
 

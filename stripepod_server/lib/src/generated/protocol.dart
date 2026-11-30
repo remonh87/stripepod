@@ -13,6 +13,10 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:serverpod/protocol.dart' as _isp;
 import 'package:serverpod/serverpod.dart' as _is;
+import 'package:serverpod_auth_core_server/serverpod_auth_core_server.dart'
+    as _iacs;
+import 'package:serverpod_auth_idp_server/serverpod_auth_idp_server.dart'
+    as _iais;
 import 'model/payment.dart' as _ikfleofm;
 import 'model/payment_status.dart' as _i00yjj1v;
 import 'model/product.dart' as _igfqb4xa;
@@ -28,7 +32,7 @@ class Protocol extends _is.DatabaseSerializationManager
 
   factory Protocol() => _instance;
 
-  static final Protocol _instance = Protocol._();
+  static final Protocol _instance = Protocol._().._registerHostProtocols();
 
   @override
   _is.ProtocolDeserialization get deserializationMetadata =>
@@ -44,7 +48,11 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_igfqb4xa.Product?>,
           _is.getType<_i6iefg2g.StripePaymentInfo?>,
         ],
-        modules: const [_isp.Protocol.new],
+        modules: const [
+          _iais.Protocol.new,
+          _iacs.Protocol.new,
+          _isp.Protocol.new,
+        ],
         classNames: const [
           'Payment',
           'PaymentStatus',
@@ -55,6 +63,8 @@ class Protocol extends _is.DatabaseSerializationManager
 
   static List<_isp.TableDefinition> get targetTableDefinitions => [
     ..._ownTableDefinitions,
+    ..._iais.Protocol().getOwnTableDefinitions(),
+    ..._iacs.Protocol().getOwnTableDefinitions(),
     ..._isp.Protocol.targetTableDefinitions,
   ];
 
@@ -102,9 +112,29 @@ class Protocol extends _is.DatabaseSerializationManager
           isNullable: false,
           dartType: 'DateTime',
         ),
+        _isp.ColumnDefinition(
+          name: 'userId',
+          columnType: _isp.ColumnType.uuid,
+          isNullable: true,
+          dartType: 'UuidValue?',
+        ),
       ],
       foreignKeys: [],
-      indexes: [],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'payments_user_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'userId',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
       managed: true,
     ),
   ];
@@ -201,6 +231,18 @@ class Protocol extends _is.DatabaseSerializationManager
       case _i6iefg2g.StripePaymentInfo():
         return 'StripePaymentInfo';
     }
+    className = _iais.Protocol().getClassNameForObject(data);
+    if (className != null) {
+      return className.contains('.')
+          ? className
+          : 'serverpod_auth_idp.$className';
+    }
+    className = _iacs.Protocol().getClassNameForObject(data);
+    if (className != null) {
+      return className.contains('.')
+          ? className
+          : 'serverpod_auth_core.$className';
+    }
     className = _isp.Protocol().getClassNameForObject(data);
     if (className != null) {
       return className.contains('.') ? className : 'serverpod.$className';
@@ -226,6 +268,18 @@ class Protocol extends _is.DatabaseSerializationManager
     if (dataClassName == 'StripePaymentInfo') {
       return deserialize<_i6iefg2g.StripePaymentInfo>(data['data']);
     }
+    if (dataClassName.startsWith('serverpod_auth_idp.')) {
+      return _iais.Protocol().deserializeByClassName({
+        ...data,
+        'className': dataClassName.substring(19),
+      });
+    }
+    if (dataClassName.startsWith('serverpod_auth_core.')) {
+      return _iacs.Protocol().deserializeByClassName({
+        ...data,
+        'className': dataClassName.substring(20),
+      });
+    }
     if (dataClassName.startsWith('serverpod.')) {
       return _isp.Protocol().deserializeByClassName({
         ...data,
@@ -235,8 +289,25 @@ class Protocol extends _is.DatabaseSerializationManager
     return super.deserializeByClassName(data);
   }
 
+  void _registerHostProtocols() {
+    _iais.Protocol().registerHostProtocol('stripepod', this);
+    _iacs.Protocol().registerHostProtocol('stripepod', this);
+  }
+
   @override
   _is.Table? getTableForType(Type t) {
+    {
+      var table = _iais.Protocol().getTableForType(t);
+      if (table != null) {
+        return table;
+      }
+    }
+    {
+      var table = _iacs.Protocol().getTableForType(t);
+      if (table != null) {
+        return table;
+      }
+    }
     {
       var table = _isp.Protocol().getTableForType(t);
       if (table != null) {
@@ -270,7 +341,10 @@ class Protocol extends _is.DatabaseSerializationManager
       return null;
     }
     try {
-      return _isp.Protocol().mapRecordToJson(record);
+      return _iais.Protocol().mapRecordToJson(record);
+    } catch (_) {}
+    try {
+      return _iacs.Protocol().mapRecordToJson(record);
     } catch (_) {}
     throw Exception('Unsupported record type ${record.runtimeType}');
   }

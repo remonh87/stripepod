@@ -11,6 +11,10 @@
 // ignore_for_file: dead_code, unnecessary_type_check
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
+import 'package:serverpod_auth_core_client/serverpod_auth_core_client.dart'
+    as _iacc;
+import 'package:serverpod_auth_idp_client/serverpod_auth_idp_client.dart'
+    as _iaic;
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
 import 'model/payment.dart' as _ikfleofm;
 import 'model/payment_status.dart' as _i00yjj1v;
@@ -28,7 +32,7 @@ class Protocol extends _isc.SerializationManager
 
   factory Protocol() => _instance;
 
-  static final Protocol _instance = Protocol._();
+  static final Protocol _instance = Protocol._().._registerHostProtocols();
 
   @override
   _isc.ProtocolDeserialization get deserializationMetadata =>
@@ -44,7 +48,10 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_igfqb4xa.Product?>,
           _isc.getType<_i6iefg2g.StripePaymentInfo?>,
         ],
-        modules: const [],
+        modules: const [
+          _iaic.Protocol.new,
+          _iacc.Protocol.new,
+        ],
         classNames: const [
           'Payment',
           'PaymentStatus',
@@ -103,6 +110,16 @@ class Protocol extends _isc.SerializationManager
       return (data != null ? _i6iefg2g.StripePaymentInfo.fromJson(data) : null)
           as T;
     }
+    final modules = deserializationMetadata.modulesForDeserialization(
+      t,
+      className: rawDataClassName,
+    );
+    for (final module in modules) {
+      try {
+        return module.deserialize<T>(data, t);
+      } on _isc.DeserializationTypeNotFoundException catch (_) {}
+    }
+
     return super.deserialize<T>(data, t);
   }
 
@@ -135,6 +152,18 @@ class Protocol extends _isc.SerializationManager
       case _i6iefg2g.StripePaymentInfo():
         return 'StripePaymentInfo';
     }
+    className = _iaic.Protocol().getClassNameForObject(data);
+    if (className != null) {
+      return className.contains('.')
+          ? className
+          : 'serverpod_auth_idp.$className';
+    }
+    className = _iacc.Protocol().getClassNameForObject(data);
+    if (className != null) {
+      return className.contains('.')
+          ? className
+          : 'serverpod_auth_core.$className';
+    }
     return null;
   }
 
@@ -156,7 +185,24 @@ class Protocol extends _isc.SerializationManager
     if (dataClassName == 'StripePaymentInfo') {
       return deserialize<_i6iefg2g.StripePaymentInfo>(data['data']);
     }
+    if (dataClassName.startsWith('serverpod_auth_idp.')) {
+      return _iaic.Protocol().deserializeByClassName({
+        ...data,
+        'className': dataClassName.substring(19),
+      });
+    }
+    if (dataClassName.startsWith('serverpod_auth_core.')) {
+      return _iacc.Protocol().deserializeByClassName({
+        ...data,
+        'className': dataClassName.substring(20),
+      });
+    }
     return super.deserializeByClassName(data);
+  }
+
+  void _registerHostProtocols() {
+    _iaic.Protocol().registerHostProtocol('stripepod', this);
+    _iacc.Protocol().registerHostProtocol('stripepod', this);
   }
 
   @override
@@ -171,6 +217,12 @@ class Protocol extends _isc.SerializationManager
     if (record == null) {
       return null;
     }
+    try {
+      return _iaic.Protocol().mapRecordToJson(record);
+    } catch (_) {}
+    try {
+      return _iacc.Protocol().mapRecordToJson(record);
+    } catch (_) {}
     throw Exception('Unsupported record type ${record.runtimeType}');
   }
 }
