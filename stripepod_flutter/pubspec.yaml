@@ -38,6 +38,7 @@ dependencies:
   flutter_stripe_web: ^9.0.0
   web: ^1.1.1
   go_router: ^18.1.4
+  serverpod_auth_idp_flutter: 4.1.2
 
 dev_dependencies:
   flutter_lints: '>=3.0.0 <7.0.0'

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:stripepod_client/stripepod_client.dart';
+import 'package:stripepod_flutter/src/ui/sign_out_button.dart';
 import 'package:stripepod_flutter/src/retry.dart';
 
 class PayScreen extends StatefulWidget {
@@ -86,6 +87,7 @@ class _PayScreenState extends State<PayScreen> {
       appBar: AppBar(
         backgroundColor: Colors.indigo,
         title: const Text('Pay', style: TextStyle(color: Colors.white)),
+        actions: [SignOutButton(client: widget.client)],
       ),
       body: SafeArea(
         child: Padding(
