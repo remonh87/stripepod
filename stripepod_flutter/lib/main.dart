@@ -3,12 +3,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:go_router/go_router.dart';
+import 'package:serverpod_auth_idp_flutter/serverpod_auth_idp_flutter.dart';
 import 'package:serverpod_flutter/serverpod_flutter.dart';
 import 'package:stripepod_client/stripepod_client.dart';
+import 'package:stripepod_flutter/src/auth_redirect.dart';
 import 'package:stripepod_flutter/src/env.dart';
 import 'package:stripepod_flutter/src/ui/check_payment_web.dart';
 import 'package:stripepod_flutter/src/ui/pay_screen.dart';
 import 'package:stripepod_flutter/src/ui/pay_screen_web.dart';
+import 'package:stripepod_flutter/src/ui/sign_in_screen.dart';
 
 /// Sets up a global client object that can be used to talk to the server from
 /// anywhere in our app. The client is generated from your server code
@@ -37,7 +40,10 @@ void main() async {
       : serverUrlFromEnv;
 
   client = Client(serverUrl)
-    ..connectivityMonitor = FlutterConnectivityMonitor();
+    ..connectivityMonitor = FlutterConnectivityMonitor()
+    ..authSessionManager = FlutterAuthSessionManager();
+
+  await client.auth.initialize();
 
   Stripe.publishableKey = stripePublishableKey;
 
@@ -45,7 +51,16 @@ void main() async {
 
   router = GoRouter(
     debugLogDiagnostics: true,
+    refreshListenable: client.auth.authInfoListenable,
+    redirect: (context, state) => authRedirect(
+      signedIn: client.auth.isAuthenticated,
+      location: state.matchedLocation,
+    ),
     routes: [
+      GoRoute(
+        path: signInPath,
+        builder: (context, state) => SignInScreen(client: client),
+      ),
       GoRoute(
         path: '/',
         builder: (context, state) => kIsWeb

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_stripe_web/flutter_stripe_web.dart';
 import 'package:stripepod_client/stripepod_client.dart';
+import 'package:stripepod_flutter/src/ui/sign_out_button.dart';
 import 'package:web/web.dart' as web;
 
 class PayScreenWebImpl extends StatefulWidget {
@@ -237,6 +238,7 @@ class _PayScreenWebImplState extends State<PayScreenWebImpl> {
       appBar: AppBar(
         backgroundColor: Colors.indigo,
         title: const Text('Pay', style: TextStyle(color: Colors.white)),
+        actions: [SignOutButton(client: widget.client)],
       ),
       body: SafeArea(
         child: ValueListenableBuilder(

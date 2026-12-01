@@ -82,7 +82,13 @@ class _CheckPaymentWebScreenState extends State<CheckPaymentWebScreen> {
                           ? [
                               Text('Checking payment...'),
                               const SizedBox(height: 16),
-                              Center(child: Container(alignment: Alignment.center,  width:16, child: CircularProgressIndicator())),
+                              Center(
+                                child: Container(
+                                  alignment: Alignment.center,
+                                  width: 16,
+                                  child: CircularProgressIndicator(),
+                                ),
+                              ),
                             ]
                           : [
                               ValueListenableBuilder(

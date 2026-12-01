@@ -22,6 +22,7 @@ abstract class Payment
     required this.currency,
     required this.status,
     required this.createdAt,
+    this.userId,
   });
 
   factory Payment({
@@ -31,6 +32,7 @@ abstract class Payment
     required String currency,
     required _ibsopln7.PaymentStatus status,
     required DateTime createdAt,
+    _isc.UuidValue? userId,
   }) = _PaymentImpl;
 
   factory Payment.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -45,6 +47,9 @@ abstract class Payment
       createdAt: _isc.DateTimeJsonExtension.fromJson(
         jsonSerialization['createdAt'],
       ),
+      userId: jsonSerialization['userId'] == null
+          ? null
+          : _isc.UuidValueJsonExtension.fromJson(jsonSerialization['userId']),
     );
   }
 
@@ -63,6 +68,8 @@ abstract class Payment
 
   DateTime createdAt;
 
+  _isc.UuidValue? userId;
+
   /// Returns a shallow copy of this [Payment]
   /// with some or all fields replaced by the given arguments.
   @_isc.useResult
@@ -73,6 +80,7 @@ abstract class Payment
     String? currency,
     _ibsopln7.PaymentStatus? status,
     DateTime? createdAt,
+    _isc.UuidValue? userId = const _isc.$UndefinedUuidValue(),
   });
   @override
   Map<String, dynamic> toJson() {
@@ -84,6 +92,7 @@ abstract class Payment
       'currency': currency,
       'status': status.toJson(),
       'createdAt': createdAt.toJson(),
+      if (userId != null) 'userId': userId?.toJson(),
     };
   }
 
@@ -97,6 +106,7 @@ abstract class Payment
       'currency': currency,
       'status': status.toJson(),
       'createdAt': createdAt.toJson(),
+      if (userId != null) 'userId': userId?.toJson(),
     };
   }
 
@@ -116,6 +126,7 @@ class _PaymentImpl extends Payment {
     required String currency,
     required _ibsopln7.PaymentStatus status,
     required DateTime createdAt,
+    _isc.UuidValue? userId,
   }) : super._(
          id: id,
          stripeId: stripeId,
@@ -123,6 +134,7 @@ class _PaymentImpl extends Payment {
          currency: currency,
          status: status,
          createdAt: createdAt,
+         userId: userId,
        );
 
   /// Returns a shallow copy of this [Payment]
@@ -136,6 +148,7 @@ class _PaymentImpl extends Payment {
     String? currency,
     _ibsopln7.PaymentStatus? status,
     DateTime? createdAt,
+    _isc.UuidValue? userId = const _isc.$UndefinedUuidValue(),
   }) {
     return Payment(
       id: id is int? ? id : this.id,
@@ -144,6 +157,7 @@ class _PaymentImpl extends Payment {
       currency: currency ?? this.currency,
       status: status ?? this.status,
       createdAt: createdAt ?? this.createdAt,
+      userId: userId is _isc.UndefinedSentinel ? this.userId : userId,
     );
   }
 }

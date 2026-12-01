@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:serverpod/serverpod.dart';
+import 'package:serverpod_auth_idp_server/core.dart';
 import 'package:stripepod_server/src/generated/protocol.dart';
 import 'package:stripepod_server/src/product_endpoint.dart';
 import 'package:stripepod_server/src/stripe/stripe_api_client.dart';
@@ -13,6 +14,9 @@ class PayEndpoint extends Endpoint {
     : _stripeApiClient = stripeApiClient;
 
   final StripeApiClient? _stripeApiClient;
+
+  @override
+  bool get requireLogin => true;
 
   Future<StripePaymentInfo> pay(Session session, int productId) async {
     // Use injected client for testing, otherwise get from session
@@ -35,6 +39,7 @@ class PayEndpoint extends Endpoint {
             currency: 'usd',
             status: PaymentStatus.pending,
             createdAt: DateTime.now(),
+            userId: session.authenticated!.authUserId,
           ),
         );
 
@@ -53,7 +58,9 @@ class PayEndpoint extends Endpoint {
   Future<Payment> getPaymentById(Session session, String stripeIntentId) async {
     final payment = await Payment.db.findFirstRow(
       session,
-      where: (table) => table.stripeId.equals(stripeIntentId),
+      where: (table) =>
+          table.stripeId.equals(stripeIntentId) &
+          table.userId.equals(session.authenticated!.authUserId),
     );
     if (payment == null) {
       throw ApiException(404, 'Payment not found');

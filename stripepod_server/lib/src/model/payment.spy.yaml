@@ -7,5 +7,7 @@ fields:
   currency: String
   status: PaymentStatus
   createdAt: DateTime
-  
-  
+  userId: UuidValue?
+indexes:
+  payments_user_id_idx:
+    fields: userId
