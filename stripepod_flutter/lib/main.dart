@@ -12,6 +12,7 @@ import 'package:stripepod_flutter/src/ui/check_payment_web.dart';
 import 'package:stripepod_flutter/src/ui/pay_screen.dart';
 import 'package:stripepod_flutter/src/ui/pay_screen_web.dart';
 import 'package:stripepod_flutter/src/ui/sign_in_screen.dart';
+import 'package:stripepod_flutter/src/wallet_config.dart';
 
 /// Sets up a global client object that can be used to talk to the server from
 /// anywhere in our app. The client is generated from your server code
@@ -46,6 +47,7 @@ void main() async {
   await client.auth.initialize();
 
   Stripe.publishableKey = stripePublishableKey;
+  Stripe.merchantIdentifier = appleMerchantIdentifier;
 
   await Stripe.instance.applySettings();
 

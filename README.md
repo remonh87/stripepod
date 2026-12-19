@@ -130,6 +130,28 @@ Password reset codes are printed the same way. In staging and production the cod
 
 > **Upgrading an existing database?** The `userId` column on `payments` is nullable so the migration keeps your existing rows. Payments created before this change have no owner and cannot be read through `getPaymentById`.
 
+### 7. Wallets (Apple Pay and Google Pay)
+
+The native payment sheet offers Google Pay and Apple Pay next to cards. The server only creates the PaymentIntent, which carries the amount and currency. The wallet settings live in the app, as in Stripe's own guides: edit the constants in `stripepod_flutter/lib/src/wallet_config.dart`. Every value is optional.
+
+| Constant | What it does |
+| --- | --- |
+| `merchantDisplayName` | Name shown in the sheet. Defaults to `StripePod`. |
+| `merchantCountryCode` | Country of your Stripe account. Both wallets stay off while it is `null`. |
+| `appleMerchantIdentifier` | Apple Pay stays off while it is `null`. |
+| `livemode` | `false` by default. Set it to `true` in production. |
+
+**Google Pay** needs no extra setup in test mode. The sheet shows it when the Android device reports Google Pay as available, which needs Google Play services and a signed-in Google account. While `livemode` is `false` the sheet uses Google Pay's test environment, so no real card is charged.
+
+**Apple Pay** stays off until you connect your own Apple merchant ID:
+
+1. Create a merchant ID in your [Apple Developer account](https://developer.apple.com/account/resources/identifiers/list/merchant).
+2. Create an Apple Pay certificate for that merchant ID in Stripe, following [Stripe's Apple Pay guide](https://docs.stripe.com/apple-pay?platform=ios).
+3. Open `stripepod_flutter/ios/Runner.xcworkspace` in Xcode, select the Runner target, and under *Signing & Capabilities* add the **Apple Pay** capability with your merchant ID.
+4. Set `appleMerchantIdentifier` in `wallet_config.dart` to the same merchant ID and rebuild the app.
+
+> **Going to production?** Set `livemode` to `true` in `wallet_config.dart` and [request production access from Google](https://developers.google.com/pay/api/android/guides/test-and-deploy/request-prod-access). If you leave it on `false`, Google Pay keeps using its test environment and cannot take real payments.
+
 ## 🧐 Pragmatic Notes (Why we built it this way)
 
 ### 1. The Database Log vs. In-Memory
