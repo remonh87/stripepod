@@ -3,6 +3,7 @@ import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:stripepod_client/stripepod_client.dart';
 import 'package:stripepod_flutter/src/ui/sign_out_button.dart';
 import 'package:stripepod_flutter/src/retry.dart';
+import 'package:stripepod_flutter/src/wallet_config.dart';
 
 class PayScreen extends StatefulWidget {
   const PayScreen({
@@ -55,11 +56,23 @@ class _PayScreenState extends State<PayScreen> {
     try {
       final paymentInfo = await widget.client.pay.pay(1);
       paymentResultNotifier.value = 'Received intent starting paymentsheet';
+      const countryCode = merchantCountryCode;
       await Stripe.instance.initPaymentSheet(
         paymentSheetParameters: SetupPaymentSheetParameters(
           paymentIntentClientSecret: paymentInfo.clientSecret,
           billingDetails: billingDetails,
-          merchantDisplayName: 'StripePod',
+          merchantDisplayName: merchantDisplayName,
+          // flutter_stripe refuses to open the sheet, cards included, when it
+          // gets an Apple Pay config without a merchant identifier.
+          applePay: countryCode == null || appleMerchantIdentifier == null
+              ? null
+              : PaymentSheetApplePay(merchantCountryCode: countryCode),
+          googlePay: countryCode == null
+              ? null
+              : PaymentSheetGooglePay(
+                  merchantCountryCode: countryCode,
+                  testEnv: !livemode,
+                ),
         ),
       );
 
