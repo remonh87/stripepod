@@ -76,7 +76,10 @@ void main() async {
         routes: [
           GoRoute(
             path: 'subscription',
-            builder: (context, state) => SubscriptionScreen(client: client),
+            builder: (context, state) => SubscriptionScreen(
+              client: client,
+              redirectStatus: state.uri.queryParameters['redirect_status'],
+            ),
           ),
           GoRoute(
             path: 'check-payment',

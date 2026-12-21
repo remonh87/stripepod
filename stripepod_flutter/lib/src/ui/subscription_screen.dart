@@ -1,16 +1,24 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:stripepod_client/stripepod_client.dart';
 import 'package:stripepod_flutter/src/retry.dart';
 import 'package:stripepod_flutter/src/wallet_config.dart';
 
+import 'platforms/subscription_payment_web.dart'
+    if (dart.library.io) 'platforms/subscription_payment_stub.dart';
+
 class SubscriptionScreen extends StatefulWidget {
   const SubscriptionScreen({
     required this.client,
+    this.redirectStatus,
     super.key,
   });
 
   final Client client;
+
+  /// Set by Stripe when the web payment redirects back to this screen.
+  final String? redirectStatus;
 
   @override
   State<SubscriptionScreen> createState() => _SubscriptionScreenState();
@@ -20,6 +28,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   Subscription? _subscription;
   String _message = '';
   bool _loading = true;
+  String? _clientSecret;
 
   @override
   void initState() {
@@ -29,11 +38,24 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
 
   Future<void> _load() async {
     try {
-      _subscription = await widget.client.subscription.getSubscription();
+      if (widget.redirectStatus == 'succeeded') {
+        await _awaitActivation();
+      } else {
+        _subscription = await widget.client.subscription.getSubscription();
+        if (widget.redirectStatus == 'failed') _message = 'Payment failed';
+      }
     } catch (e) {
       _message = 'Failed to load the subscription: $e';
     }
     if (mounted) setState(() => _loading = false);
+  }
+
+  // The webhook activates the subscription, usually within seconds.
+  Future<void> _awaitActivation() async {
+    _subscription = await simpleRetry(
+      action: widget.client.subscription.getSubscription,
+      retryWhen: (subscription) => subscription?.status == 'incomplete',
+    );
   }
 
   Future<void> _subscribe() async {
@@ -44,6 +66,15 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
 
     try {
       final clientSecret = await widget.client.subscription.subscribe();
+      if (kIsWeb) {
+        if (mounted) {
+          setState(() {
+            _clientSecret = clientSecret;
+            _loading = false;
+          });
+        }
+        return;
+      }
       await Stripe.instance.initPaymentSheet(
         paymentSheetParameters: SetupPaymentSheetParameters(
           paymentIntentClientSecret: clientSecret,
@@ -51,12 +82,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         ),
       );
       await Stripe.instance.presentPaymentSheet();
-
-      // The webhook activates the subscription, usually within seconds.
-      _subscription = await simpleRetry(
-        action: widget.client.subscription.getSubscription,
-        retryWhen: (subscription) => subscription?.status == 'incomplete',
-      );
+      await _awaitActivation();
     } catch (e) {
       _message = 'Failed to subscribe: $e';
     }
@@ -67,6 +93,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   Widget build(BuildContext context) {
     final status = _subscription?.status;
     final periodEnd = _subscription?.currentPeriodEnd?.toLocal();
+    final clientSecret = _clientSecret;
 
     return Scaffold(
       appBar: AppBar(
@@ -92,6 +119,14 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
               const SizedBox(height: 32),
               if (_loading)
                 const Center(child: CircularProgressIndicator())
+              else if (clientSecret != null)
+                Expanded(
+                  child: SubscriptionPayment(
+                    clientSecret: clientSecret,
+                    onError: (error) =>
+                        setState(() => _message = 'Failed to pay: $error'),
+                  ),
+                )
               else if (status != 'active' && status != 'past_due')
                 ElevatedButton(
                   onPressed: _subscribe,

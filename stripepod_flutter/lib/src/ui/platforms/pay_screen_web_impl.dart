@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_stripe_web/flutter_stripe_web.dart';
+import 'package:go_router/go_router.dart';
 import 'package:stripepod_client/stripepod_client.dart';
 import 'package:stripepod_flutter/src/ui/sign_out_button.dart';
+import 'package:stripepod_flutter/src/ui/platforms/scrollable_payment_element.dart';
 import 'package:web/web.dart' as web;
 
 class PayScreenWebImpl extends StatefulWidget {
@@ -21,7 +23,6 @@ class _PayScreenWebImplState extends State<PayScreenWebImpl> {
 
   late final ValueNotifier<String?> clientSecretNotifier;
   late final ValueNotifier<String> paymentResultNotifier;
-  double? _paymentElementHeight;
 
   @override
   void initState() {
@@ -42,7 +43,6 @@ class _PayScreenWebImplState extends State<PayScreenWebImpl> {
       final paymentInfo = await widget.client.pay.pay(1);
       paymentResultNotifier.value = 'Received intent starting paymentsheet';
 
-      _paymentElementHeight = null;
       clientSecretNotifier.value = paymentInfo.clientSecret;
     } catch (e) {
       paymentResultNotifier.value = 'Failed to pay: $e';
@@ -57,36 +57,6 @@ class _PayScreenWebImplState extends State<PayScreenWebImpl> {
         ),
       ),
     );
-  }
-
-  /// PaymentElement is an HtmlElementView; Flutter scroll views never see
-  /// wheel/touch events over it. Cap the host div and use native CSS overflow
-  /// so the browser can scroll-chain from Stripe's iframe into that div.
-  Future<void> _enableNativePaymentElementScroll(double maxHeight) async {
-    final heightCss = '${maxHeight}px';
-    for (var i = 0; i < 120; i++) {
-      final el = web.document.getElementById('payment-element');
-      if (el != null) {
-        final htmlEl = el as web.HTMLElement;
-        htmlEl.style
-          ..height = heightCss
-          ..minHeight = heightCss
-          ..maxHeight = heightCss
-          ..overflowY = 'auto';
-        return;
-      }
-      await Future<void>.delayed(const Duration(milliseconds: 16));
-    }
-  }
-
-  void _scheduleNativeScroll(double height) {
-    if (_paymentElementHeight == height) {
-      return;
-    }
-    _paymentElementHeight = height;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _enableNativePaymentElementScroll(height);
-    });
   }
 
   Widget _orderSummary() {
@@ -159,26 +129,6 @@ class _PayScreenWebImplState extends State<PayScreenWebImpl> {
     );
   }
 
-  Widget _paymentElement(String clientSecret) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final height = constraints.maxHeight;
-        _scheduleNativeScroll(height);
-        return SizedBox(
-          height: height,
-          width: double.infinity,
-          child: PaymentElement(
-            autofocus: true,
-            enablePostalCode: true,
-            height: height,
-            onCardChanged: (_) {},
-            clientSecret: clientSecret,
-          ),
-        );
-      },
-    );
-  }
-
   Widget _desktopLayout(String? clientSecret) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -205,7 +155,7 @@ class _PayScreenWebImplState extends State<PayScreenWebImpl> {
           const SizedBox(width: 48),
           Expanded(
             flex: 3,
-            child: _paymentElement(clientSecret),
+            child: ScrollablePaymentElement(clientSecret: clientSecret),
           ),
         ],
       ],
@@ -222,7 +172,7 @@ class _PayScreenWebImplState extends State<PayScreenWebImpl> {
           _checkoutButton(),
         ] else ...[
           const SizedBox(height: 24),
-          Expanded(child: _paymentElement(clientSecret)),
+          Expanded(child: ScrollablePaymentElement(clientSecret: clientSecret)),
           const SizedBox(height: 16),
           _confirmButton(),
         ],
@@ -238,7 +188,16 @@ class _PayScreenWebImplState extends State<PayScreenWebImpl> {
       appBar: AppBar(
         backgroundColor: Colors.indigo,
         title: const Text('Pay', style: TextStyle(color: Colors.white)),
-        actions: [SignOutButton(client: widget.client)],
+        actions: [
+          TextButton(
+            onPressed: () => context.push('/subscription'),
+            child: const Text(
+              'Subscription',
+              style: TextStyle(color: Colors.white),
+            ),
+          ),
+          SignOutButton(client: widget.client),
+        ],
       ),
       body: SafeArea(
         child: ValueListenableBuilder(

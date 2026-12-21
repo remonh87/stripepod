@@ -154,7 +154,7 @@ The native payment sheet offers Google Pay and Apple Pay next to cards. The serv
 
 ### 8. Subscriptions
 
-The **Subscription** button on the mobile pay screen sells one $10/month sample plan, following [Stripe's subscription guide](https://docs.stripe.com/billing/subscriptions/build-subscriptions). The web app does not offer it yet.
+The **Subscription** button on the pay screen sells one $10/month sample plan, following [Stripe's subscription guide](https://docs.stripe.com/billing/subscriptions/build-subscriptions).
 
 1. Create the price once, in test mode:
 
