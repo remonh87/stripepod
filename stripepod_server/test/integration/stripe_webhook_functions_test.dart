@@ -113,4 +113,61 @@ void main() {
       );
     },
   );
+
+  withServerpod('Given handleStripeEvent', (sessionBuilder, endpoints) {
+    Future<void> handle(String type, String stripeStatus) => handleStripeEvent(
+      session: sessionBuilder.build(),
+      type: type,
+      object: {'id': 'pi_event'},
+      stripeApiClient: StripeApiClient(
+        apiUrl: 'https://api.stripe.com',
+        stripeServerKey: 'sk_test_mock_key',
+        httpClient: MockClient(
+          (request) async => http.Response(
+            jsonEncode({'id': 'pi_event', 'status': stripeStatus}),
+            200,
+            request: request,
+          ),
+        ),
+      ),
+    );
+
+    for (final (type, stripeStatus, expected) in [
+      ('payment_intent.succeeded', 'succeeded', PaymentStatus.succeeded),
+      (
+        'payment_intent.payment_failed',
+        'requires_payment_method',
+        PaymentStatus.failed,
+      ),
+      ('payment_intent.failed', 'canceled', PaymentStatus.pending),
+    ]) {
+      test('when $type arrives then payment is ${expected.name}', () async {
+        final payment = await Payment.db.insertRow(
+          sessionBuilder.build(),
+          Payment(
+            stripeId: 'pi_event',
+            amount: 10000,
+            currency: 'usd',
+            status: PaymentStatus.pending,
+            createdAt: DateTime.now(),
+          ),
+        );
+
+        await handle(type, stripeStatus);
+
+        final updated = await Payment.db.findById(
+          sessionBuilder.build(),
+          payment.id!,
+        );
+        expect(updated!.status, expected);
+      });
+    }
+
+    test('when the intent has no payment row then it is skipped', () async {
+      await expectLater(
+        handle('payment_intent.succeeded', 'succeeded'),
+        completes,
+      );
+    });
+  });
 }

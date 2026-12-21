@@ -5,6 +5,31 @@ import 'package:stripepod_server/src/generated/protocol.dart';
 import 'package:stripepod_server/src/stripe/stripe_api_client.dart';
 import 'package:stripepod_server/src/stripe/stripe_model.dart';
 
+Future<void> handleStripeEvent({
+  required Session session,
+  required String type,
+  required Map<String, dynamic> object,
+  required StripeApiClient stripeApiClient,
+}) async {
+  switch (type) {
+    case 'payment_intent.succeeded':
+    case 'payment_intent.payment_failed':
+      final paymentIntentId = object['id'] as String;
+      // Subscription charges also send these events but have no payment row.
+      // Failing on them would make Stripe retry for days.
+      final payments = await Payment.db.count(
+        session,
+        where: (table) => table.stripeId.equals(paymentIntentId),
+      );
+      if (payments == 0) return;
+      await checkPaymentIntentAndUpdateStatus(
+        session: session,
+        paymentIntentId: paymentIntentId,
+        stripeApiClient: stripeApiClient,
+      );
+  }
+}
+
 // When a webhook comes in we cannot rely on its payload. Stripe always
 // recommends checking the data through the api.
 Future<void> checkPaymentIntentAndUpdateStatus({
