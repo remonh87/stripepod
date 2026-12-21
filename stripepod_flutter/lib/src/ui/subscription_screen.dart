@@ -83,6 +83,11 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       );
       await Stripe.instance.presentPaymentSheet();
       await _awaitActivation();
+    } on StripeException catch (e) {
+      // Closing the payment sheet is not a failure.
+      if (e.error.code != FailureCode.Canceled) {
+        _message = 'Failed to subscribe: $e';
+      }
     } catch (e) {
       _message = 'Failed to subscribe: $e';
     }
@@ -114,7 +119,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
               if (status != null) Text('Status: $status'),
               if (status == 'active' && periodEnd != null)
                 Text(
-                  'Renews on ${periodEnd.toIso8601String().substring(0, 10)}',
+                  'Current period ends on ${periodEnd.toIso8601String().substring(0, 10)}',
                 ),
               const SizedBox(height: 32),
               if (_loading)

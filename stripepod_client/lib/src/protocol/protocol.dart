@@ -16,7 +16,6 @@ import 'package:serverpod_auth_core_client/serverpod_auth_core_client.dart'
 import 'package:serverpod_auth_idp_client/serverpod_auth_idp_client.dart'
     as _iaic;
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
-
 import 'model/payment.dart' as _ikfleofm;
 import 'model/payment_status.dart' as _i00yjj1v;
 import 'model/product.dart' as _igfqb4xa;

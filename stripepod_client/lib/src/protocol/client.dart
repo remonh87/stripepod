@@ -11,7 +11,6 @@
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'dart:async' as _ida;
-
 import 'package:http/http.dart' as _i85jenna;
 import 'package:serverpod_auth_core_client/serverpod_auth_core_client.dart'
     as _iacc;
@@ -24,7 +23,6 @@ import 'package:stripepod_client/src/protocol/model/stripe_payment_info.dart'
     as _izmhg959;
 import 'package:stripepod_client/src/protocol/model/subscription.dart'
     as _iymgrjvn;
-
 import 'protocol.dart' as _il2as5qe;
 
 /// {@category Endpoint}
@@ -286,7 +284,6 @@ class EndpointProduct extends _isc.EndpointRef {
       );
 }
 
-/// Endpoint for the sample monthly subscription
 /// {@category Endpoint}
 class EndpointSubscription extends _isc.EndpointRef {
   EndpointSubscription(_isc.EndpointCaller caller) : super(caller);

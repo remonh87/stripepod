@@ -189,11 +189,18 @@ class _PayScreenWebImplState extends State<PayScreenWebImpl> {
         backgroundColor: Colors.indigo,
         title: const Text('Pay', style: TextStyle(color: Colors.white)),
         actions: [
-          TextButton(
-            onPressed: () => context.push('/subscription'),
-            child: const Text(
-              'Subscription',
-              style: TextStyle(color: Colors.white),
+          // flutter_stripe_web keeps one global Payment Element, so opening a
+          // second one would break the checkout on this screen.
+          ValueListenableBuilder(
+            valueListenable: clientSecretNotifier,
+            builder: (context, clientSecret, child) =>
+                clientSecret == null ? child! : const SizedBox.shrink(),
+            child: TextButton(
+              onPressed: () => context.push('/subscription'),
+              child: const Text(
+                'Subscription',
+                style: TextStyle(color: Colors.white),
+              ),
             ),
           ),
           SignOutButton(client: widget.client),
