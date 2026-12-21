@@ -166,7 +166,15 @@ stripe prices create --unit-amount=1000 --currency=usd \
 2. Put the returned `price_...` id in `passwords.yaml` as `stripeSubscriptionPriceId`.
 3. Apply the migration (`dart bin/main.dart --apply-migrations`), which creates the `subscriptions` table.
 
-The server activates a subscription when Stripe sends `invoice.paid`. `stripe listen` forwards it already; for a Dashboard webhook endpoint, add that event.
+The server keeps the status up to date from these events. `stripe listen` forwards them already; for a Dashboard webhook endpoint, add:
+
+- `invoice.paid`
+- `invoice.payment_failed`
+- `customer.subscription.updated`
+- `customer.subscription.deleted`
+- `payment_intent.succeeded` and `payment_intent.payment_failed` (one-time payments)
+
+To cancel, use the Stripe Dashboard; the app shows the new status.
 
 > Webhook events must use API version `2025-03-31.basil` or later. Older versions put the subscription id elsewhere in the invoice, and the event is ignored. With the CLI, add `--latest` to `stripe listen` if your account's default version is older.
 

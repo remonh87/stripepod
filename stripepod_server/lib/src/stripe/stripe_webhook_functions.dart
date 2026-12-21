@@ -28,10 +28,18 @@ Future<void> handleStripeEvent({
         stripeApiClient: stripeApiClient,
       );
     case 'invoice.paid':
+    case 'invoice.payment_failed':
       final subscriptionId =
           object['parent']?['subscription_details']?['subscription'] as String?;
       if (subscriptionId == null) return;
       await _syncSubscription(session, subscriptionId, stripeApiClient);
+    case 'customer.subscription.updated':
+    case 'customer.subscription.deleted':
+      await _syncSubscription(
+        session,
+        object['id'] as String,
+        stripeApiClient,
+      );
   }
 }
 
