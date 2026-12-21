@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:serverpod/serverpod.dart';
 import 'package:stripepod_server/src/generated/protocol.dart';
 import 'package:stripepod_server/src/stripe/stripe_api_client.dart';
 import 'package:stripepod_server/src/stripe/stripe_model.dart';
@@ -162,6 +163,66 @@ void main() {
         expect(updated!.status, expected);
       });
     }
+
+    Future<Subscription> payInvoice(String subscriptionId) async {
+      final session = sessionBuilder.build();
+      final subscription = await Subscription.db.insertRow(
+        session,
+        Subscription(
+          userId: const Uuid().v7obj(),
+          stripeCustomerId: 'cus_1',
+          stripeSubscriptionId: 'sub_1',
+          status: 'incomplete',
+          createdAt: DateTime.now(),
+        ),
+      );
+
+      await handleStripeEvent(
+        session: session,
+        type: 'invoice.paid',
+        object: {
+          'parent': {
+            'subscription_details': {'subscription': subscriptionId},
+          },
+        },
+        stripeApiClient: StripeApiClient(
+          apiUrl: 'https://api.stripe.com',
+          stripeServerKey: 'sk_test_mock_key',
+          httpClient: MockClient(
+            (request) async => http.Response(
+              jsonEncode({
+                'status': 'active',
+                'items': {
+                  'data': [
+                    {'current_period_end': 1800000000},
+                  ],
+                },
+              }),
+              200,
+              request: request,
+            ),
+          ),
+        ),
+      );
+
+      return (await Subscription.db.findById(session, subscription.id!))!;
+    }
+
+    test('when invoice.paid arrives then subscription is synced', () async {
+      final subscription = await payInvoice('sub_1');
+
+      expect(subscription.status, 'active');
+      expect(
+        subscription.currentPeriodEnd,
+        DateTime.utc(2027, 1, 15, 8),
+      );
+    });
+
+    test('when the subscription is unknown then it is skipped', () async {
+      final subscription = await payInvoice('sub_unknown');
+
+      expect(subscription.status, 'incomplete');
+    });
 
     test('when the intent has no payment row then it is skipped', () async {
       await expectLater(

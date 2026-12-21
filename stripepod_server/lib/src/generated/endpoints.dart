@@ -19,6 +19,7 @@ import '../auth/email_idp_endpoint.dart' as _iuc1hd5t;
 import '../auth/refresh_jwt_tokens_endpoint.dart' as _ih79u0oj;
 import '../pay_endpoint.dart' as _ihactqzd;
 import '../product_endpoint.dart' as _ixncfng6;
+import '../subscription_endpoint.dart' as _ilxj0xk8;
 
 class Endpoints extends _is.EndpointDispatch {
   @override
@@ -55,6 +56,12 @@ class Endpoints extends _is.EndpointDispatch {
         ..initialize(
           server,
           'product',
+          null,
+        ),
+      'subscription': _ilxj0xk8.SubscriptionEndpoint()
+        ..initialize(
+          server,
+          'subscription',
           null,
         ),
     };
@@ -330,6 +337,34 @@ class Endpoints extends _is.EndpointDispatch {
                     session,
                     params['id'],
                   ),
+        ),
+      },
+    );
+    connectors['subscription'] = _is.EndpointConnector(
+      name: 'subscription',
+      endpoint: endpoints['subscription']!,
+      methodConnectors: {
+        'subscribe': _is.MethodConnector(
+          name: 'subscribe',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['subscription'] as _ilxj0xk8.SubscriptionEndpoint)
+                      .subscribe(session),
+        ),
+        'getSubscription': _is.MethodConnector(
+          name: 'getSubscription',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['subscription'] as _ilxj0xk8.SubscriptionEndpoint)
+                      .getSubscription(session),
         ),
       },
     );

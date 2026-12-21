@@ -27,7 +27,39 @@ Future<void> handleStripeEvent({
         paymentIntentId: paymentIntentId,
         stripeApiClient: stripeApiClient,
       );
+    case 'invoice.paid':
+      final subscriptionId =
+          object['parent']?['subscription_details']?['subscription'] as String?;
+      if (subscriptionId == null) return;
+      await _syncSubscription(session, subscriptionId, stripeApiClient);
   }
+}
+
+// Reads the current state from Stripe instead of the event, so duplicate and
+// out-of-order events are harmless.
+Future<void> _syncSubscription(
+  Session session,
+  String subscriptionId,
+  StripeApiClient stripeApiClient,
+) async {
+  final subscription = await Subscription.db.findFirstRow(
+    session,
+    where: (table) => table.stripeSubscriptionId.equals(subscriptionId),
+  );
+  if (subscription == null) return;
+
+  final response = await stripeApiClient.getSubscription(subscriptionId);
+  final json = jsonDecode(response.body);
+  await Subscription.db.updateRow(
+    session,
+    subscription.copyWith(
+      status: json['status'] as String,
+      currentPeriodEnd: DateTime.fromMillisecondsSinceEpoch(
+        (json['items']['data'][0]['current_period_end'] as int) * 1000,
+        isUtc: true,
+      ),
+    ),
+  );
 }
 
 // When a webhook comes in we cannot rely on its payload. Stripe always

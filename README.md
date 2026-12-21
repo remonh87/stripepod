@@ -152,6 +152,24 @@ The native payment sheet offers Google Pay and Apple Pay next to cards. The serv
 
 > **Going to production?** Set `livemode` to `true` in `wallet_config.dart` and [request production access from Google](https://developers.google.com/pay/api/android/guides/test-and-deploy/request-prod-access). If you leave it on `false`, Google Pay keeps using its test environment and cannot take real payments.
 
+### 8. Subscriptions
+
+The **Subscription** button on the mobile pay screen sells one $10/month sample plan, following [Stripe's subscription guide](https://docs.stripe.com/billing/subscriptions/build-subscriptions). The web app does not offer it yet.
+
+1. Create the price once, in test mode:
+
+```bash
+stripe prices create --unit-amount=1000 --currency=usd \
+  -d "recurring[interval]=month" -d "product_data[name]=StripePod monthly"
+```
+
+2. Put the returned `price_...` id in `passwords.yaml` as `stripeSubscriptionPriceId`.
+3. Apply the migration (`dart bin/main.dart --apply-migrations`), which creates the `subscriptions` table.
+
+The server activates a subscription when Stripe sends `invoice.paid`. `stripe listen` forwards it already; for a Dashboard webhook endpoint, add that event.
+
+> Webhook events must use API version `2025-03-31.basil` or later. Older versions put the subscription id elsewhere in the invoice, and the event is ignored. With the CLI, add `--latest` to `stripe listen` if your account's default version is older.
+
 ## 🧐 Pragmatic Notes (Why we built it this way)
 
 ### 1. The Database Log vs. In-Memory

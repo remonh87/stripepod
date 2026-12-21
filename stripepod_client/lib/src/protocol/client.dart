@@ -11,6 +11,7 @@
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'dart:async' as _ida;
+
 import 'package:http/http.dart' as _i85jenna;
 import 'package:serverpod_auth_core_client/serverpod_auth_core_client.dart'
     as _iacc;
@@ -21,6 +22,9 @@ import 'package:stripepod_client/src/protocol/model/payment.dart' as _ig1nijhj;
 import 'package:stripepod_client/src/protocol/model/product.dart' as _i4unprgg;
 import 'package:stripepod_client/src/protocol/model/stripe_payment_info.dart'
     as _izmhg959;
+import 'package:stripepod_client/src/protocol/model/subscription.dart'
+    as _iymgrjvn;
+
 import 'protocol.dart' as _il2as5qe;
 
 /// {@category Endpoint}
@@ -282,6 +286,31 @@ class EndpointProduct extends _isc.EndpointRef {
       );
 }
 
+/// Endpoint for the sample monthly subscription
+/// {@category Endpoint}
+class EndpointSubscription extends _isc.EndpointRef {
+  EndpointSubscription(_isc.EndpointCaller caller) : super(caller);
+
+  @override
+  String get name => 'subscription';
+
+  /// Creates an incomplete subscription and returns the client secret of its
+  /// first invoice. The app confirms the payment with it.
+  _ida.Future<String> subscribe() => caller.callServerEndpoint<String>(
+    'subscription',
+    'subscribe',
+    {},
+  );
+
+  /// The signed-in user's latest subscription, or null without one.
+  _ida.Future<_iymgrjvn.Subscription?> getSubscription() =>
+      caller.callServerEndpoint<_iymgrjvn.Subscription?>(
+        'subscription',
+        'getSubscription',
+        {},
+      );
+}
+
 class Modules {
   Modules(Client client) {
     serverpod_auth_idp = _iaic.Caller(client);
@@ -324,6 +353,7 @@ class Client extends _isc.ServerpodClientShared {
     refreshJwtTokens = EndpointRefreshJwtTokens(this);
     pay = EndpointPay(this);
     product = EndpointProduct(this);
+    subscription = EndpointSubscription(this);
     modules = Modules(this);
   }
 
@@ -335,6 +365,8 @@ class Client extends _isc.ServerpodClientShared {
 
   late final EndpointProduct product;
 
+  late final EndpointSubscription subscription;
+
   late final Modules modules;
 
   @override
@@ -343,6 +375,7 @@ class Client extends _isc.ServerpodClientShared {
     'refreshJwtTokens': refreshJwtTokens,
     'pay': pay,
     'product': product,
+    'subscription': subscription,
   };
 
   @override

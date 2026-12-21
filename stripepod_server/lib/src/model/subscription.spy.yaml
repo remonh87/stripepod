@@ -1,0 +1,17 @@
+# A user's Stripe subscription, kept up to date by webhooks
+class: Subscription
+table: subscriptions
+fields:
+  userId: UuidValue
+  stripeCustomerId: String
+  stripeSubscriptionId: String
+  # Stripe's own status, for example incomplete, active or past_due
+  status: String
+  currentPeriodEnd: DateTime?
+  createdAt: DateTime
+indexes:
+  subscriptions_user_id_idx:
+    fields: userId
+  subscriptions_stripe_id_idx:
+    fields: stripeSubscriptionId
+    unique: true

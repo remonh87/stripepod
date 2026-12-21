@@ -2,6 +2,10 @@ import 'package:http/http.dart' as http;
 import 'package:serverpod/serverpod.dart';
 import 'package:stripepod_server/src/stripe/stripe_model.dart';
 
+// Subscription responses changed shape in the basil releases, so those requests
+// do not rely on the account's default version.
+const _subscriptionApiVersion = '2025-06-30.basil';
+
 /// A client for interacting with the Stripe API.
 class StripeApiClient {
   /// Creates a new instance of [StripeApiClient].
@@ -45,6 +49,53 @@ class StripeApiClient {
       ),
     );
     return response;
+  }
+
+  Future<http.Response> createCustomer(String userId) {
+    return _executeRequest(
+      () => _httpClient.post(
+        Uri.parse('$_apiUrl/v1/customers'),
+        headers: {
+          'Authorization': 'Bearer $_stripeServerKey',
+        },
+        body: {'metadata[userId]': userId},
+      ),
+    );
+  }
+
+  Future<http.Response> createSubscription({
+    required String customerId,
+    required String priceId,
+  }) {
+    return _executeRequest(
+      () => _httpClient.post(
+        Uri.parse('$_apiUrl/v1/subscriptions'),
+        headers: {
+          'Authorization': 'Bearer $_stripeServerKey',
+          'Stripe-Version': _subscriptionApiVersion,
+        },
+        body: {
+          'customer': customerId,
+          'items[0][price]': priceId,
+          'payment_behavior': 'default_incomplete',
+          'payment_settings[save_default_payment_method]': 'on_subscription',
+          'billing_mode[type]': 'flexible',
+          'expand[0]': 'latest_invoice.confirmation_secret',
+        },
+      ),
+    );
+  }
+
+  Future<http.Response> getSubscription(String subscriptionId) {
+    return _executeRequest(
+      () => _httpClient.get(
+        Uri.parse('$_apiUrl/v1/subscriptions/$subscriptionId'),
+        headers: {
+          'Authorization': 'Bearer $_stripeServerKey',
+          'Stripe-Version': _subscriptionApiVersion,
+        },
+      ),
+    );
   }
 
   Future<http.Response> _executeRequest(

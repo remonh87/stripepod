@@ -16,14 +16,17 @@ import 'package:serverpod_auth_core_client/serverpod_auth_core_client.dart'
 import 'package:serverpod_auth_idp_client/serverpod_auth_idp_client.dart'
     as _iaic;
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
+
 import 'model/payment.dart' as _ikfleofm;
 import 'model/payment_status.dart' as _i00yjj1v;
 import 'model/product.dart' as _igfqb4xa;
 import 'model/stripe_payment_info.dart' as _i6iefg2g;
+import 'model/subscription.dart' as _im2aj3mi;
 export 'model/payment.dart';
 export 'model/payment_status.dart';
 export 'model/product.dart';
 export 'model/stripe_payment_info.dart';
+export 'model/subscription.dart';
 export 'client.dart';
 
 class Protocol extends _isc.SerializationManager
@@ -43,10 +46,12 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_i00yjj1v.PaymentStatus>,
           _isc.getType<_igfqb4xa.Product>,
           _isc.getType<_i6iefg2g.StripePaymentInfo>,
+          _isc.getType<_im2aj3mi.Subscription>,
           _isc.getType<_ikfleofm.Payment?>,
           _isc.getType<_i00yjj1v.PaymentStatus?>,
           _isc.getType<_igfqb4xa.Product?>,
           _isc.getType<_i6iefg2g.StripePaymentInfo?>,
+          _isc.getType<_im2aj3mi.Subscription?>,
         ],
         modules: const [
           _iaic.Protocol.new,
@@ -57,6 +62,7 @@ class Protocol extends _isc.SerializationManager
           'PaymentStatus',
           'Product',
           'StripePaymentInfo',
+          'Subscription',
         ],
       );
 
@@ -96,6 +102,9 @@ class Protocol extends _isc.SerializationManager
     if (t == _i6iefg2g.StripePaymentInfo) {
       return _i6iefg2g.StripePaymentInfo.fromJson(data) as T;
     }
+    if (t == _im2aj3mi.Subscription) {
+      return _im2aj3mi.Subscription.fromJson(data) as T;
+    }
     if (t == _isc.getType<_ikfleofm.Payment?>()) {
       return (data != null ? _ikfleofm.Payment.fromJson(data) : null) as T;
     }
@@ -109,6 +118,9 @@ class Protocol extends _isc.SerializationManager
     if (t == _isc.getType<_i6iefg2g.StripePaymentInfo?>()) {
       return (data != null ? _i6iefg2g.StripePaymentInfo.fromJson(data) : null)
           as T;
+    }
+    if (t == _isc.getType<_im2aj3mi.Subscription?>()) {
+      return (data != null ? _im2aj3mi.Subscription.fromJson(data) : null) as T;
     }
     final modules = deserializationMetadata.modulesForDeserialization(
       t,
@@ -129,6 +141,7 @@ class Protocol extends _isc.SerializationManager
       _i00yjj1v.PaymentStatus => 'PaymentStatus',
       _igfqb4xa.Product => 'Product',
       _i6iefg2g.StripePaymentInfo => 'StripePaymentInfo',
+      _im2aj3mi.Subscription => 'Subscription',
       _ => null,
     };
   }
@@ -151,6 +164,8 @@ class Protocol extends _isc.SerializationManager
         return 'Product';
       case _i6iefg2g.StripePaymentInfo():
         return 'StripePaymentInfo';
+      case _im2aj3mi.Subscription():
+        return 'Subscription';
     }
     className = _iaic.Protocol().getClassNameForObject(data);
     if (className != null) {
@@ -184,6 +199,9 @@ class Protocol extends _isc.SerializationManager
     }
     if (dataClassName == 'StripePaymentInfo') {
       return deserialize<_i6iefg2g.StripePaymentInfo>(data['data']);
+    }
+    if (dataClassName == 'Subscription') {
+      return deserialize<_im2aj3mi.Subscription>(data['data']);
     }
     if (dataClassName.startsWith('serverpod_auth_idp.')) {
       return _iaic.Protocol().deserializeByClassName({

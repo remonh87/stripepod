@@ -12,6 +12,7 @@ import 'package:stripepod_flutter/src/ui/check_payment_web.dart';
 import 'package:stripepod_flutter/src/ui/pay_screen.dart';
 import 'package:stripepod_flutter/src/ui/pay_screen_web.dart';
 import 'package:stripepod_flutter/src/ui/sign_in_screen.dart';
+import 'package:stripepod_flutter/src/ui/subscription_screen.dart';
 import 'package:stripepod_flutter/src/wallet_config.dart';
 
 /// Sets up a global client object that can be used to talk to the server from
@@ -73,6 +74,10 @@ void main() async {
                 client: client,
               ),
         routes: [
+          GoRoute(
+            path: 'subscription',
+            builder: (context, state) => SubscriptionScreen(client: client),
+          ),
           GoRoute(
             path: 'check-payment',
             builder: (context, state) {

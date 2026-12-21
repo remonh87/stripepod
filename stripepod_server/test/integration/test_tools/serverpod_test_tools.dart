@@ -21,6 +21,8 @@ import 'package:stripepod_server/src/generated/model/payment.dart' as _i1w1d907;
 import 'package:stripepod_server/src/generated/model/product.dart' as _i7plqxll;
 import 'package:stripepod_server/src/generated/model/stripe_payment_info.dart'
     as _ibie7jzo;
+import 'package:stripepod_server/src/generated/model/subscription.dart'
+    as _iq55qx6j;
 import 'package:stripepod_server/src/generated/protocol.dart';
 import 'package:stripepod_server/src/generated/endpoints.dart';
 export 'package:serverpod_test/serverpod_test_public_exports.dart';
@@ -161,6 +163,8 @@ class TestEndpoints {
   late final _PayEndpoint pay;
 
   late final _ProductEndpoint product;
+
+  late final _SubscriptionEndpoint subscription;
 }
 
 class _InternalTestEndpoints extends TestEndpoints
@@ -183,6 +187,10 @@ class _InternalTestEndpoints extends TestEndpoints
       serializationManager,
     );
     product = _ProductEndpoint(
+      endpoints,
+      serializationManager,
+    );
+    subscription = _SubscriptionEndpoint(
       endpoints,
       serializationManager,
     );
@@ -614,6 +622,75 @@ class _ProductEndpoint {
                   _localCallContext.arguments,
                 )
                 as _ida.Future<_i7plqxll.Product>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+}
+
+class _SubscriptionEndpoint {
+  _SubscriptionEndpoint(
+    this._endpointDispatch,
+    this._serializationManager,
+  );
+
+  final _is.EndpointDispatch _endpointDispatch;
+
+  final _is.SerializationManager _serializationManager;
+
+  _ida.Future<String> subscribe(_ist.TestSessionBuilder sessionBuilder) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'subscription',
+            method: 'subscribe',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'subscription',
+          methodName: 'subscribe',
+          parameters: _ist.testObjectToJson({}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<String>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_iq55qx6j.Subscription?> getSubscription(
+    _ist.TestSessionBuilder sessionBuilder,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'subscription',
+            method: 'getSubscription',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'subscription',
+          methodName: 'getSubscription',
+          parameters: _ist.testObjectToJson({}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_iq55qx6j.Subscription?>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();

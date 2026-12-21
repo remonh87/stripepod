@@ -99,6 +99,63 @@ void main() {
     });
   });
 
+  group('StripeApiClient subscriptions', () {
+    for (final (name, call, method, path, version, body) in [
+      (
+        'createCustomer',
+        (StripeApiClient client) => client.createCustomer('user-1'),
+        'POST',
+        '/v1/customers',
+        null,
+        {'metadata[userId]': 'user-1'},
+      ),
+      (
+        'createSubscription',
+        (StripeApiClient client) =>
+            client.createSubscription(customerId: 'cus_1', priceId: 'price_1'),
+        'POST',
+        '/v1/subscriptions',
+        '2025-06-30.basil',
+        {
+          'customer': 'cus_1',
+          'items[0][price]': 'price_1',
+          'payment_behavior': 'default_incomplete',
+          'payment_settings[save_default_payment_method]': 'on_subscription',
+          'billing_mode[type]': 'flexible',
+          'expand[0]': 'latest_invoice.confirmation_secret',
+        },
+      ),
+      (
+        'getSubscription',
+        (StripeApiClient client) => client.getSubscription('sub_1'),
+        'GET',
+        '/v1/subscriptions/sub_1',
+        '2025-06-30.basil',
+        <String, String>{},
+      ),
+    ]) {
+      test('$name sends the expected request', () async {
+        late http.Request sent;
+        final client = StripeApiClient(
+          apiUrl: 'https://api.stripe.com',
+          stripeServerKey: 'sk_test_123456789',
+          httpClient: MockClient((request) async {
+            sent = request;
+            return http.Response('{}', 200, request: request);
+          }),
+        );
+
+        await call(client);
+
+        expect(sent.method, method);
+        expect(sent.url.path, path);
+        expect(sent.headers['Authorization'], 'Bearer sk_test_123456789');
+        expect(sent.headers['Stripe-Version'], version);
+        expect(Uri.splitQueryString(sent.body), body);
+      });
+    }
+  });
+
   group('StripeSessionExtension', () {
     test('returns StripeApiClient when stripe key is present', () {
       // Arrange
