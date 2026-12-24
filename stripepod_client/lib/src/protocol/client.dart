@@ -21,6 +21,10 @@ import 'package:stripepod_client/src/protocol/model/payment.dart' as _ig1nijhj;
 import 'package:stripepod_client/src/protocol/model/product.dart' as _i4unprgg;
 import 'package:stripepod_client/src/protocol/model/stripe_payment_info.dart'
     as _izmhg959;
+import 'package:stripepod_client/src/protocol/model/subscription.dart'
+    as _iymgrjvn;
+import 'package:stripepod_client/src/protocol/model/subscription_plan.dart'
+    as _ivvfdssk;
 import 'protocol.dart' as _il2as5qe;
 
 /// {@category Endpoint}
@@ -282,6 +286,40 @@ class EndpointProduct extends _isc.EndpointRef {
       );
 }
 
+/// {@category Endpoint}
+class EndpointSubscription extends _isc.EndpointRef {
+  EndpointSubscription(_isc.EndpointCaller caller) : super(caller);
+
+  @override
+  String get name => 'subscription';
+
+  /// The active recurring prices in the Stripe account. Prices without a
+  /// fixed amount, such as tiered ones, are left out.
+  _ida.Future<List<_ivvfdssk.SubscriptionPlan>> listPlans() =>
+      caller.callServerEndpoint<List<_ivvfdssk.SubscriptionPlan>>(
+        'subscription',
+        'listPlans',
+        {},
+      );
+
+  /// Creates an incomplete subscription to [priceId] and returns the client
+  /// secret of its first invoice. The app confirms the payment with it.
+  _ida.Future<String> subscribe(String priceId) =>
+      caller.callServerEndpoint<String>(
+        'subscription',
+        'subscribe',
+        {'priceId': priceId},
+      );
+
+  /// The signed-in user's latest subscription, or null without one.
+  _ida.Future<_iymgrjvn.Subscription?> getSubscription() =>
+      caller.callServerEndpoint<_iymgrjvn.Subscription?>(
+        'subscription',
+        'getSubscription',
+        {},
+      );
+}
+
 class Modules {
   Modules(Client client) {
     serverpod_auth_idp = _iaic.Caller(client);
@@ -324,6 +362,7 @@ class Client extends _isc.ServerpodClientShared {
     refreshJwtTokens = EndpointRefreshJwtTokens(this);
     pay = EndpointPay(this);
     product = EndpointProduct(this);
+    subscription = EndpointSubscription(this);
     modules = Modules(this);
   }
 
@@ -335,6 +374,8 @@ class Client extends _isc.ServerpodClientShared {
 
   late final EndpointProduct product;
 
+  late final EndpointSubscription subscription;
+
   late final Modules modules;
 
   @override
@@ -343,6 +384,7 @@ class Client extends _isc.ServerpodClientShared {
     'refreshJwtTokens': refreshJwtTokens,
     'pay': pay,
     'product': product,
+    'subscription': subscription,
   };
 
   @override

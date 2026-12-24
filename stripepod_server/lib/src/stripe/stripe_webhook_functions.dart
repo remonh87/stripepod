@@ -5,6 +5,71 @@ import 'package:stripepod_server/src/generated/protocol.dart';
 import 'package:stripepod_server/src/stripe/stripe_api_client.dart';
 import 'package:stripepod_server/src/stripe/stripe_model.dart';
 
+Future<void> handleStripeEvent({
+  required Session session,
+  required String type,
+  required Map<String, dynamic> object,
+  required StripeApiClient stripeApiClient,
+}) async {
+  switch (type) {
+    case 'payment_intent.succeeded':
+    case 'payment_intent.payment_failed':
+      final paymentIntentId = object['id'] as String;
+      // Subscription charges also send these events but have no payment row.
+      // Failing on them would make Stripe retry for days.
+      final payments = await Payment.db.count(
+        session,
+        where: (table) => table.stripeId.equals(paymentIntentId),
+      );
+      if (payments == 0) return;
+      await checkPaymentIntentAndUpdateStatus(
+        session: session,
+        paymentIntentId: paymentIntentId,
+        stripeApiClient: stripeApiClient,
+      );
+    case 'invoice.paid':
+    case 'invoice.payment_failed':
+      final subscriptionId =
+          object['parent']?['subscription_details']?['subscription'] as String?;
+      if (subscriptionId == null) return;
+      await _syncSubscription(session, subscriptionId, stripeApiClient);
+    case 'customer.subscription.updated':
+    case 'customer.subscription.deleted':
+      await _syncSubscription(
+        session,
+        object['id'] as String,
+        stripeApiClient,
+      );
+  }
+}
+
+// Reads the current state from Stripe instead of the event, so duplicate and
+// out-of-order events are harmless.
+Future<void> _syncSubscription(
+  Session session,
+  String subscriptionId,
+  StripeApiClient stripeApiClient,
+) async {
+  final subscription = await Subscription.db.findFirstRow(
+    session,
+    where: (table) => table.stripeSubscriptionId.equals(subscriptionId),
+  );
+  if (subscription == null) return;
+
+  final response = await stripeApiClient.getSubscription(subscriptionId);
+  final json = jsonDecode(response.body);
+  await Subscription.db.updateRow(
+    session,
+    subscription.copyWith(
+      status: json['status'] as String,
+      currentPeriodEnd: DateTime.fromMillisecondsSinceEpoch(
+        (json['items']['data'][0]['current_period_end'] as int) * 1000,
+        isUtc: true,
+      ),
+    ),
+  );
+}
+
 // When a webhook comes in we cannot rely on its payload. Stripe always
 // recommends checking the data through the api.
 Future<void> checkPaymentIntentAndUpdateStatus({

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:serverpod/serverpod.dart';
 import 'package:stripepod_server/src/generated/protocol.dart';
 import 'package:stripepod_server/src/stripe/stripe_api_client.dart';
 import 'package:stripepod_server/src/stripe/stripe_model.dart';
@@ -113,4 +114,146 @@ void main() {
       );
     },
   );
+
+  withServerpod('Given handleStripeEvent', (sessionBuilder, endpoints) {
+    Future<void> handle(String type, String stripeStatus) => handleStripeEvent(
+      session: sessionBuilder.build(),
+      type: type,
+      object: {'id': 'pi_event'},
+      stripeApiClient: StripeApiClient(
+        apiUrl: 'https://api.stripe.com',
+        stripeServerKey: 'sk_test_mock_key',
+        httpClient: MockClient(
+          (request) async => http.Response(
+            jsonEncode({'id': 'pi_event', 'status': stripeStatus}),
+            200,
+            request: request,
+          ),
+        ),
+      ),
+    );
+
+    for (final (type, stripeStatus, expected) in [
+      ('payment_intent.succeeded', 'succeeded', PaymentStatus.succeeded),
+      (
+        'payment_intent.payment_failed',
+        'requires_payment_method',
+        PaymentStatus.failed,
+      ),
+      ('payment_intent.failed', 'canceled', PaymentStatus.pending),
+    ]) {
+      test('when $type arrives then payment is ${expected.name}', () async {
+        final payment = await Payment.db.insertRow(
+          sessionBuilder.build(),
+          Payment(
+            stripeId: 'pi_event',
+            amount: 10000,
+            currency: 'usd',
+            status: PaymentStatus.pending,
+            createdAt: DateTime.now(),
+          ),
+        );
+
+        await handle(type, stripeStatus);
+
+        final updated = await Payment.db.findById(
+          sessionBuilder.build(),
+          payment.id!,
+        );
+        expect(updated!.status, expected);
+      });
+    }
+
+    Map<String, dynamic> invoice(String subscriptionId) => {
+      'parent': {
+        'subscription_details': {'subscription': subscriptionId},
+      },
+    };
+
+    Future<Subscription> deliver(
+      String type,
+      Map<String, dynamic> object, {
+      required String stripeStatus,
+      int times = 1,
+    }) async {
+      final session = sessionBuilder.build();
+      final subscription = await Subscription.db.insertRow(
+        session,
+        Subscription(
+          userId: const Uuid().v7obj(),
+          stripeCustomerId: 'cus_1',
+          stripeSubscriptionId: 'sub_1',
+          status: 'incomplete',
+          createdAt: DateTime.now(),
+        ),
+      );
+
+      for (var i = 0; i < times; i++) {
+        await handleStripeEvent(
+          session: session,
+          type: type,
+          object: object,
+          stripeApiClient: StripeApiClient(
+            apiUrl: 'https://api.stripe.com',
+            stripeServerKey: 'sk_test_mock_key',
+            httpClient: MockClient(
+              (request) async => http.Response(
+                jsonEncode({
+                  'status': stripeStatus,
+                  'items': {
+                    'data': [
+                      {'current_period_end': 1800000000},
+                    ],
+                  },
+                }),
+                200,
+                request: request,
+              ),
+            ),
+          ),
+        );
+      }
+
+      return (await Subscription.db.findById(session, subscription.id!))!;
+    }
+
+    for (final (type, object, stripeStatus) in [
+      ('invoice.paid', invoice('sub_1'), 'active'),
+      ('invoice.payment_failed', invoice('sub_1'), 'past_due'),
+      ('customer.subscription.updated', {'id': 'sub_1'}, 'unpaid'),
+      ('customer.subscription.deleted', {'id': 'sub_1'}, 'canceled'),
+    ]) {
+      test('when $type arrives twice then subscription is synced', () async {
+        final subscription = await deliver(
+          type,
+          object,
+          stripeStatus: stripeStatus,
+          times: 2,
+        );
+
+        expect(subscription.status, stripeStatus);
+        expect(
+          subscription.currentPeriodEnd,
+          DateTime.utc(2027, 1, 15, 8),
+        );
+      });
+    }
+
+    test('when the subscription is unknown then it is skipped', () async {
+      final subscription = await deliver(
+        'customer.subscription.updated',
+        {'id': 'sub_unknown'},
+        stripeStatus: 'active',
+      );
+
+      expect(subscription.status, 'incomplete');
+    });
+
+    test('when the intent has no payment row then it is skipped', () async {
+      await expectLater(
+        handle('payment_intent.succeeded', 'succeeded'),
+        completes,
+      );
+    });
+  });
 }

@@ -13,7 +13,9 @@ class StripeApiException implements Exception {
   final Object? originalException;
 
   @override
-  String toString() => 'StripeApiException: $message';
+  String toString() => originalException == null
+      ? 'StripeApiException: $message'
+      : 'StripeApiException: $message ($originalException)';
 
   @override
   bool operator ==(Object other) {

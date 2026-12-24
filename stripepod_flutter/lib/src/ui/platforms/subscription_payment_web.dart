@@ -1,0 +1,43 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_stripe_web/flutter_stripe_web.dart';
+import 'package:stripepod_flutter/src/ui/platforms/scrollable_payment_element.dart';
+
+class SubscriptionPayment extends StatelessWidget {
+  const SubscriptionPayment({
+    required this.clientSecret,
+    required this.onError,
+    super.key,
+  });
+
+  final String clientSecret;
+  final void Function(Object error) onError;
+
+  Future<void> _confirm() async {
+    try {
+      await WebStripe.instance.confirmPaymentElement(
+        ConfirmPaymentElementOptions(
+          confirmParams: ConfirmPaymentParams(
+            return_url: Uri.base.resolve('subscription').toString(),
+          ),
+        ),
+      );
+    } catch (e) {
+      onError(e);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(child: ScrollablePaymentElement(clientSecret: clientSecret)),
+        const SizedBox(height: 16),
+        ElevatedButton(
+          onPressed: _confirm,
+          child: const Text('Confirm Payment'),
+        ),
+      ],
+    );
+  }
+}

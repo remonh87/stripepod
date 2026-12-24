@@ -96,7 +96,7 @@ stripe login
 **Start listening** and forward to your Serverpod endpoint:
 
 ```bash
-stripe listen --forward-to http://localhost:8082/webhook
+stripe listen --all-snapshot --forward-to http://localhost:8082/webhook
 ```
 
 Copy the **Signing Secret** (`whsec_...`) output by the CLI and add it to your `passwords.yaml` or environment config.
@@ -151,6 +151,31 @@ The native payment sheet offers Google Pay and Apple Pay next to cards. The serv
 4. Set `appleMerchantIdentifier` in `wallet_config.dart` to the same merchant ID and rebuild the app.
 
 > **Going to production?** Set `livemode` to `true` in `wallet_config.dart` and [request production access from Google](https://developers.google.com/pay/api/android/guides/test-and-deploy/request-prod-access). If you leave it on `false`, Google Pay keeps using its test environment and cannot take real payments.
+
+### 8. Subscriptions
+
+The **Subscription** button on the pay screen lists every active recurring price in your Stripe account, each with a **Select** button, following [Stripe's subscription guide](https://docs.stripe.com/billing/subscriptions/build-subscriptions). Prices without a fixed amount, such as tiered ones, are not listed.
+
+1. Create at least one recurring price, in test mode. For example, a $10/month plan:
+
+```bash
+stripe prices create --unit-amount=1000 --currency=usd \
+  -d "recurring[interval]=month" -d "product_data[name]=StripePod monthly"
+```
+
+2. Apply the migration (`dart bin/main.dart --apply-migrations`), which creates the `subscriptions` table.
+
+The server keeps the status up to date from these events. `stripe listen --all-snapshot` forwards them already; for a Dashboard webhook endpoint, add:
+
+- `invoice.paid`
+- `invoice.payment_failed`
+- `customer.subscription.updated`
+- `customer.subscription.deleted`
+- `payment_intent.succeeded` and `payment_intent.payment_failed` (one-time payments)
+
+To cancel, use the Stripe Dashboard; the app shows the new status.
+
+> Webhook events must use API version `2025-03-31.basil` or later. Older versions put the subscription id elsewhere in the invoice, and the event is ignored. With the CLI, add `--latest` to `stripe listen` if your account's default version is older.
 
 ## 🧐 Pragmatic Notes (Why we built it this way)
 

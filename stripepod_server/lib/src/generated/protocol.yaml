@@ -14,3 +14,7 @@ pay:
   - getPaymentById:
 product:
   - getProduct:
+subscription:
+  - listPlans:
+  - subscribe:
+  - getSubscription:

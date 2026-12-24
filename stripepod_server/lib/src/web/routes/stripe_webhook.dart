@@ -26,20 +26,13 @@ class StripeWebhookRoute extends Route {
       return Response.unauthorized();
     }
     final payload = jsonDecode(rawBody) as Map<String, dynamic>;
-    final type = payload['type'] as String;
 
-    switch (type) {
-      case 'payment_intent.succeeded':
-      case 'payment_intent.failed':
-        await checkPaymentIntentAndUpdateStatus(
-          session: session,
-          paymentIntentId: payload['data']['object']['id'] as String,
-          stripeApiClient: session.stripeApiClient,
-        );
-        break;
-      default:
-        break;
-    }
+    await handleStripeEvent(
+      session: session,
+      type: payload['type'] as String,
+      object: payload['data']['object'] as Map<String, dynamic>,
+      stripeApiClient: session.stripeApiClient,
+    );
     return Response.ok();
   }
 }
