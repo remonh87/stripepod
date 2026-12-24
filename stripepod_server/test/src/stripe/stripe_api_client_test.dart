@@ -47,26 +47,36 @@ void main() {
         },
       );
 
-      test('It throws StripeApiException on non-200 status code', () async {
-        final mockClient = MockClient((request) async {
-          return http.Response(
-            '{"error": {"message": "Invalid API key"}}',
-            401,
-            request: request,
+      test(
+        'It throws StripeApiException with Stripe\'s error on non-200 status code',
+        () async {
+          final mockClient = MockClient((request) async {
+            return http.Response(
+              '{"error": {"message": "Invalid API key"}}',
+              401,
+              request: request,
+            );
+          });
+
+          final client = StripeApiClient(
+            apiUrl: testApiUrl,
+            stripeServerKey: testStripeKey,
+            httpClient: mockClient,
           );
-        });
 
-        final client = StripeApiClient(
-          apiUrl: testApiUrl,
-          stripeServerKey: testStripeKey,
-          httpClient: mockClient,
-        );
-
-        expect(
-          () => client.createPaymentIntent(2000),
-          throwsA(isA<StripeApiException>()),
-        );
-      });
+          expect(
+            () => client.createPaymentIntent(2000),
+            throwsA(
+              isA<StripeApiException>().having(
+                (e) => e.toString(),
+                'toString',
+                'StripeApiException: POST $testApiUrl/v1/payment_intents failed '
+                    'with 401: {"error": {"message": "Invalid API key"}}',
+              ),
+            ),
+          );
+        },
+      );
 
       test('throws StripeApiException on network error', () async {
         final mockClient = MockClient((request) async {
@@ -89,9 +99,9 @@ void main() {
                   'Failed to execute request',
                 )
                 .having(
-                  (e) => e.originalException,
-                  'originalException',
-                  isNotNull,
+                  (e) => e.toString(),
+                  'toString',
+                  contains('Network error'),
                 ),
           ),
         );

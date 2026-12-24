@@ -108,7 +108,9 @@ class StripeApiClient {
         return response;
       } else {
         throw StripeApiException(
-          message: 'Request ${response.request?.url} failed',
+          message:
+              '${response.request?.method} ${response.request?.url} failed '
+              'with ${response.statusCode}: ${response.body}',
         );
       }
     } on Exception catch (e) {

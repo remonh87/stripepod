@@ -96,7 +96,7 @@ stripe login
 **Start listening** and forward to your Serverpod endpoint:
 
 ```bash
-stripe listen --forward-to http://localhost:8082/webhook
+stripe listen --all-snapshot --forward-to http://localhost:8082/webhook
 ```
 
 Copy the **Signing Secret** (`whsec_...`) output by the CLI and add it to your `passwords.yaml` or environment config.
@@ -166,7 +166,7 @@ stripe prices create --unit-amount=1000 --currency=usd \
 2. Put the returned `price_...` id in `passwords.yaml` as `stripeSubscriptionPriceId`.
 3. Apply the migration (`dart bin/main.dart --apply-migrations`), which creates the `subscriptions` table.
 
-The server keeps the status up to date from these events. `stripe listen` forwards them already; for a Dashboard webhook endpoint, add:
+The server keeps the status up to date from these events. `stripe listen --all-snapshot` forwards them already; for a Dashboard webhook endpoint, add:
 
 - `invoice.paid`
 - `invoice.payment_failed`
