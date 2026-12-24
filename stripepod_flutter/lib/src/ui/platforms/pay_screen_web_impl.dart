@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:stripepod_client/stripepod_client.dart';
 import 'package:stripepod_flutter/src/ui/sign_out_button.dart';
 import 'package:stripepod_flutter/src/ui/platforms/scrollable_payment_element.dart';
-import 'package:web/web.dart' as web;
 
 class PayScreenWebImpl extends StatefulWidget {
   const PayScreenWebImpl({
@@ -53,7 +52,7 @@ class _PayScreenWebImplState extends State<PayScreenWebImpl> {
     await WebStripe.instance.confirmPaymentElement(
       ConfirmPaymentElementOptions(
         confirmParams: ConfirmPaymentParams(
-          return_url: '${web.window.location.href}check-payment',
+          return_url: Uri.base.resolve('check-payment').toString(),
         ),
       ),
     );

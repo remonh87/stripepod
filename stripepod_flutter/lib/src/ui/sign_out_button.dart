@@ -5,16 +5,18 @@ import 'package:stripepod_client/stripepod_client.dart';
 class SignOutButton extends StatelessWidget {
   const SignOutButton({
     required this.client,
+    this.color = Colors.white,
     super.key,
   });
 
   final Client client;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
     return IconButton(
       tooltip: 'Sign out',
-      icon: const Icon(Icons.logout, color: Colors.white),
+      icon: Icon(Icons.logout, color: color),
       onPressed: () => client.auth.signOutDevice(),
     );
   }
