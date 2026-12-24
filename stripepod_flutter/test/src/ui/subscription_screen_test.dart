@@ -45,18 +45,22 @@ class _FakeClient extends Client {
 }
 
 void main() {
-  testWidgets('shows status and period end of an active subscription', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      MaterialApp(home: SubscriptionScreen(client: _FakeClient())),
-    );
-    await tester.pumpAndSettle();
+  testWidgets(
+    'shows status, renewal and start date of an active subscription',
+    (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(home: SubscriptionScreen(client: _FakeClient())),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Status: active'), findsOneWidget);
-    expect(find.text('Current period ends on 2027-01-15'), findsOneWidget);
-    expect(find.text('Select'), findsNothing);
-  });
+      expect(find.text('Active'), findsOneWidget);
+      expect(find.text('2027-01-15'), findsOneWidget);
+      expect(find.text('2026-12-15'), findsOneWidget);
+      expect(find.textContaining('Subscribe to'), findsNothing);
+    },
+  );
 
   testWidgets(
     'subscribes to the selected plan; closing the sheet is no error',
@@ -80,12 +84,12 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('10.00 USD per month'), findsOneWidget);
-      await tester.tap(find.text('Select'));
+      await tester.tap(find.text('Subscribe to Monthly'));
       await tester.pumpAndSettle();
 
       expect(client.subscribedPriceId, 'price_1');
       expect(find.textContaining('Failed'), findsNothing);
-      expect(find.text('Select'), findsOneWidget);
+      expect(find.text('Subscribe to Monthly'), findsOneWidget);
     },
   );
 }
