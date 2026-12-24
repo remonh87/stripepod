@@ -7,24 +7,39 @@ import 'package:stripepod_server/src/pay_endpoint.dart';
 import 'package:stripepod_server/src/stripe/stripe_api_client.dart';
 
 class SubscriptionEndpoint extends Endpoint {
-  SubscriptionEndpoint({StripeApiClient? stripeApiClient, String? priceId})
-    : _stripeApiClient = stripeApiClient,
-      _priceId = priceId;
+  SubscriptionEndpoint({StripeApiClient? stripeApiClient})
+    : _stripeApiClient = stripeApiClient;
 
   final StripeApiClient? _stripeApiClient;
-  final String? _priceId;
 
   @override
   bool get requireLogin => true;
 
-  /// Creates an incomplete subscription and returns the client secret of its
-  /// first invoice. The app confirms the payment with it.
-  Future<String> subscribe(Session session) async {
+  /// The active recurring prices in the Stripe account. Prices without a
+  /// fixed amount, such as tiered ones, are left out.
+  Future<List<SubscriptionPlan>> listPlans(Session session) async {
     final stripeApiClient = _stripeApiClient ?? session.stripeApiClient;
-    final priceId = _priceId ?? session.passwords['stripeSubscriptionPriceId'];
-    if (priceId == null) {
-      throw ApiException(500, 'stripeSubscriptionPriceId is not configured');
-    }
+    final response = await stripeApiClient.listRecurringPrices();
+    final prices = jsonDecode(response.body)['data'] as List<dynamic>;
+
+    return [
+      for (final price in prices)
+        if (price['unit_amount'] != null && price['product']['active'] == true)
+          SubscriptionPlan(
+            priceId: price['id'] as String,
+            name: price['product']['name'] as String,
+            unitAmount: price['unit_amount'] as int,
+            currency: price['currency'] as String,
+            interval: price['recurring']['interval'] as String,
+            intervalCount: price['recurring']['interval_count'] as int,
+          ),
+    ];
+  }
+
+  /// Creates an incomplete subscription to [priceId] and returns the client
+  /// secret of its first invoice. The app confirms the payment with it.
+  Future<String> subscribe(Session session, String priceId) async {
+    final stripeApiClient = _stripeApiClient ?? session.stripeApiClient;
     final userId = session.authenticated!.authUserId;
 
     final blocking = await Subscription.db.count(
@@ -35,6 +50,12 @@ class SubscriptionEndpoint extends Endpoint {
     );
     if (blocking > 0) {
       throw ApiException(409, 'You already have a subscription');
+    }
+
+    // The app sends the price, so only the plans it was offered are accepted.
+    final plans = await listPlans(session);
+    if (!plans.any((plan) => plan.priceId == priceId)) {
+      throw ApiException(400, 'Unknown plan');
     }
 
     final previous = await getSubscription(session);

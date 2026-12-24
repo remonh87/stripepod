@@ -166,6 +166,30 @@ void main() {
     }
   });
 
+  test('listRecurringPrices requests active recurring prices', () async {
+    late http.Request sent;
+    final client = StripeApiClient(
+      apiUrl: 'https://api.stripe.com',
+      stripeServerKey: 'sk_test_123456789',
+      httpClient: MockClient((request) async {
+        sent = request;
+        return http.Response('{"data": []}', 200, request: request);
+      }),
+    );
+
+    await client.listRecurringPrices();
+
+    expect(sent.method, 'GET');
+    expect(sent.url.path, '/v1/prices');
+    expect(sent.url.queryParameters, {
+      'active': 'true',
+      'type': 'recurring',
+      'limit': '100',
+      'expand[]': 'data.product',
+    });
+    expect(sent.headers['Authorization'], 'Bearer sk_test_123456789');
+  });
+
   group('StripeSessionExtension', () {
     test('returns StripeApiClient when stripe key is present', () {
       // Arrange

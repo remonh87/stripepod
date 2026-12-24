@@ -1,0 +1,11 @@
+# An active recurring Stripe price the user can subscribe to
+class: SubscriptionPlan
+fields:
+  priceId: String
+  # Name of the price's Stripe product
+  name: String
+  unitAmount: int
+  currency: String
+  # day, week, month or year
+  interval: String
+  intervalCount: int

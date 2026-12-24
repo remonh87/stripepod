@@ -18,27 +18,44 @@ void main() {
 
     late TestSessionBuilder userSession;
 
+    Map<String, dynamic> price(
+      String id, {
+      int? unitAmount = 1000,
+      bool productActive = true,
+    }) => {
+      'id': id,
+      'unit_amount': unitAmount,
+      'currency': 'usd',
+      'recurring': {'interval': 'month', 'interval_count': 1},
+      'product': {'name': 'Monthly', 'active': productActive},
+    };
+
     final endpoint = SubscriptionEndpoint(
-      priceId: 'price_test',
       stripeApiClient: StripeApiClient(
         apiUrl: 'https://api.stripe.com',
         stripeServerKey: 'sk_test_mock_key',
         httpClient: MockClient((request) async {
           requestedPaths.add(request.url.path);
           return http.Response(
-            jsonEncode(
-              request.url.path == '/v1/customers'
-                  ? {'id': 'cus_new'}
-                  : {
-                      'id': 'sub_new',
-                      'status': 'incomplete',
-                      'latest_invoice': {
-                        'confirmation_secret': {
-                          'client_secret': 'pi_1_secret_2',
-                        },
-                      },
-                    },
-            ),
+            jsonEncode(switch (request.url.path) {
+              '/v1/prices' => {
+                'data': [
+                  price('price_test'),
+                  price('price_tiered', unitAmount: null),
+                  price('price_archived', productActive: false),
+                ],
+              },
+              '/v1/customers' => {'id': 'cus_new'},
+              _ => {
+                'id': 'sub_new',
+                'status': 'incomplete',
+                'latest_invoice': {
+                  'confirmation_secret': {
+                    'client_secret': 'pi_1_secret_2',
+                  },
+                },
+              },
+            }),
             200,
             request: request,
           );
@@ -69,8 +86,36 @@ void main() {
       );
     });
 
+    test('when listing plans then returns fixed-price active ones', () async {
+      final plans = await endpoint.listPlans(userSession.build());
+
+      expect(plans.map((plan) => plan.toJson()), [
+        SubscriptionPlan(
+          priceId: 'price_test',
+          name: 'Monthly',
+          unitAmount: 1000,
+          currency: 'usd',
+          interval: 'month',
+          intervalCount: 1,
+        ).toJson(),
+      ]);
+    });
+
+    for (final priceId in ['price_unknown', 'price_tiered', 'price_archived']) {
+      test('when subscribing to $priceId then it is refused', () async {
+        await expectLater(
+          endpoint.subscribe(userSession.build(), priceId),
+          throwsA(ApiException(400, 'Unknown plan')),
+        );
+        expect(requestedPaths, ['/v1/prices']);
+      });
+    }
+
     test('when subscribing then stores it and returns the secret', () async {
-      final secret = await endpoint.subscribe(userSession.build());
+      final secret = await endpoint.subscribe(
+        userSession.build(),
+        'price_test',
+      );
 
       final stored = await endpoint.getSubscription(userSession.build());
       expect(secret, 'pi_1_secret_2');
@@ -82,9 +127,9 @@ void main() {
     test('when subscribing again then reuses the customer', () async {
       await insert(userId, 'canceled');
 
-      await endpoint.subscribe(userSession.build());
+      await endpoint.subscribe(userSession.build(), 'price_test');
 
-      expect(requestedPaths, ['/v1/subscriptions']);
+      expect(requestedPaths, ['/v1/prices', '/v1/subscriptions']);
     });
 
     for (final status in ['active', 'past_due']) {
@@ -94,7 +139,7 @@ void main() {
           await insert(userId, status);
 
           await expectLater(
-            endpoint.subscribe(userSession.build()),
+            endpoint.subscribe(userSession.build(), 'price_test'),
             throwsA(ApiException(409, 'You already have a subscription')),
           );
           expect(requestedPaths, isEmpty);
@@ -110,7 +155,7 @@ void main() {
 
     test('when not signed in then access is rejected', () async {
       await expectLater(
-        endpoints.subscription.subscribe(sessionBuilder),
+        endpoints.subscription.subscribe(sessionBuilder, 'price_test'),
         throwsA(isA<ServerpodUnauthenticatedException>()),
       );
     });

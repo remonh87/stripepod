@@ -98,6 +98,24 @@ class StripeApiClient {
     );
   }
 
+  Future<http.Response> listRecurringPrices() {
+    return _executeRequest(
+      () => _httpClient.get(
+        Uri.parse('$_apiUrl/v1/prices').replace(
+          queryParameters: {
+            'active': 'true',
+            'type': 'recurring',
+            'limit': '100',
+            'expand[]': 'data.product',
+          },
+        ),
+        headers: {
+          'Authorization': 'Bearer $_stripeServerKey',
+        },
+      ),
+    );
+  }
+
   Future<http.Response> _executeRequest(
     Future<http.Response> Function() executeRequest,
   ) async {

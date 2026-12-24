@@ -344,8 +344,8 @@ class Endpoints extends _is.EndpointDispatch {
       name: 'subscription',
       endpoint: endpoints['subscription']!,
       methodConnectors: {
-        'subscribe': _is.MethodConnector(
-          name: 'subscribe',
+        'listPlans': _is.MethodConnector(
+          name: 'listPlans',
           params: {},
           call:
               (
@@ -353,7 +353,27 @@ class Endpoints extends _is.EndpointDispatch {
                 Map<String, dynamic> params,
               ) async =>
                   (endpoints['subscription'] as _ilxj0xk8.SubscriptionEndpoint)
-                      .subscribe(session),
+                      .listPlans(session),
+        ),
+        'subscribe': _is.MethodConnector(
+          name: 'subscribe',
+          params: {
+            'priceId': _is.ParameterDescription(
+              name: 'priceId',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['subscription'] as _ilxj0xk8.SubscriptionEndpoint)
+                      .subscribe(
+                        session,
+                        params['priceId'],
+                      ),
         ),
         'getSubscription': _is.MethodConnector(
           name: 'getSubscription',

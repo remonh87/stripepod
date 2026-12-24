@@ -9,6 +9,7 @@ class _FakeClient extends Client {
   _FakeClient({this.status = 'active'}) : super('http://localhost:8080/');
 
   final String status;
+  Object? subscribedPriceId;
 
   @override
   Future<T> callServerEndpoint<T>(
@@ -16,18 +17,31 @@ class _FakeClient extends Client {
     String method,
     Map<String, dynamic> args, {
     bool authenticated = true,
-  }) async =>
-      (method == 'subscribe'
-              ? 'pi_1_secret_2'
-              : Subscription(
-                  userId: const Uuid().v7obj(),
-                  stripeCustomerId: 'cus_1',
-                  stripeSubscriptionId: 'sub_1',
-                  status: status,
-                  currentPeriodEnd: DateTime(2027, 1, 15),
-                  createdAt: DateTime(2026, 12, 15),
-                ))
-          as T;
+  }) async {
+    if (method == 'subscribe') subscribedPriceId = args['priceId'];
+    return switch (method) {
+          'subscribe' => 'pi_1_secret_2',
+          'listPlans' => [
+            SubscriptionPlan(
+              priceId: 'price_1',
+              name: 'Monthly',
+              unitAmount: 1000,
+              currency: 'usd',
+              interval: 'month',
+              intervalCount: 1,
+            ),
+          ],
+          _ => Subscription(
+            userId: const Uuid().v7obj(),
+            stripeCustomerId: 'cus_1',
+            stripeSubscriptionId: 'sub_1',
+            status: status,
+            currentPeriodEnd: DateTime(2027, 1, 15),
+            createdAt: DateTime(2026, 12, 15),
+          ),
+        }
+        as T;
+  }
 }
 
 void main() {
@@ -41,32 +55,37 @@ void main() {
 
     expect(find.text('Status: active'), findsOneWidget);
     expect(find.text('Current period ends on 2027-01-15'), findsOneWidget);
-    expect(find.text('Subscribe'), findsNothing);
+    expect(find.text('Select'), findsNothing);
   });
 
-  testWidgets('shows no error when the payment sheet is closed', (
-    tester,
-  ) async {
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('flutter.stripe/payments', JSONMethodCodec()),
-      (call) async => call.method == 'presentPaymentSheet'
-          ? {
-              'error': {'code': 'Canceled'},
-            }
-          : <String, dynamic>{},
-    );
-    Stripe.publishableKey = 'pk_test_mock';
+  testWidgets(
+    'subscribes to the selected plan; closing the sheet is no error',
+    (
+      tester,
+    ) async {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('flutter.stripe/payments', JSONMethodCodec()),
+        (call) async => call.method == 'presentPaymentSheet'
+            ? {
+                'error': {'code': 'Canceled'},
+              }
+            : <String, dynamic>{},
+      );
+      Stripe.publishableKey = 'pk_test_mock';
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: SubscriptionScreen(client: _FakeClient(status: 'incomplete')),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Subscribe'));
-    await tester.pumpAndSettle();
+      final client = _FakeClient(status: 'incomplete');
 
-    expect(find.textContaining('Failed'), findsNothing);
-    expect(find.text('Subscribe'), findsOneWidget);
-  });
+      await tester.pumpWidget(
+        MaterialApp(home: SubscriptionScreen(client: client)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('10.00 USD per month'), findsOneWidget);
+      await tester.tap(find.text('Select'));
+      await tester.pumpAndSettle();
+
+      expect(client.subscribedPriceId, 'price_1');
+      expect(find.textContaining('Failed'), findsNothing);
+      expect(find.text('Select'), findsOneWidget);
+    },
+  );
 }

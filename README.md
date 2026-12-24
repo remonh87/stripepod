@@ -154,17 +154,16 @@ The native payment sheet offers Google Pay and Apple Pay next to cards. The serv
 
 ### 8. Subscriptions
 
-The **Subscription** button on the pay screen sells one $10/month sample plan, following [Stripe's subscription guide](https://docs.stripe.com/billing/subscriptions/build-subscriptions).
+The **Subscription** button on the pay screen lists every active recurring price in your Stripe account, each with a **Select** button, following [Stripe's subscription guide](https://docs.stripe.com/billing/subscriptions/build-subscriptions). Prices without a fixed amount, such as tiered ones, are not listed.
 
-1. Create the price once, in test mode:
+1. Create at least one recurring price, in test mode. For example, a $10/month plan:
 
 ```bash
 stripe prices create --unit-amount=1000 --currency=usd \
   -d "recurring[interval]=month" -d "product_data[name]=StripePod monthly"
 ```
 
-2. Put the returned `price_...` id in `passwords.yaml` as `stripeSubscriptionPriceId`.
-3. Apply the migration (`dart bin/main.dart --apply-migrations`), which creates the `subscriptions` table.
+2. Apply the migration (`dart bin/main.dart --apply-migrations`), which creates the `subscriptions` table.
 
 The server keeps the status up to date from these events. `stripe listen --all-snapshot` forwards them already; for a Dashboard webhook endpoint, add:
 

@@ -23,6 +23,8 @@ import 'package:stripepod_client/src/protocol/model/stripe_payment_info.dart'
     as _izmhg959;
 import 'package:stripepod_client/src/protocol/model/subscription.dart'
     as _iymgrjvn;
+import 'package:stripepod_client/src/protocol/model/subscription_plan.dart'
+    as _ivvfdssk;
 import 'protocol.dart' as _il2as5qe;
 
 /// {@category Endpoint}
@@ -291,13 +293,23 @@ class EndpointSubscription extends _isc.EndpointRef {
   @override
   String get name => 'subscription';
 
-  /// Creates an incomplete subscription and returns the client secret of its
-  /// first invoice. The app confirms the payment with it.
-  _ida.Future<String> subscribe() => caller.callServerEndpoint<String>(
-    'subscription',
-    'subscribe',
-    {},
-  );
+  /// The active recurring prices in the Stripe account. Prices without a
+  /// fixed amount, such as tiered ones, are left out.
+  _ida.Future<List<_ivvfdssk.SubscriptionPlan>> listPlans() =>
+      caller.callServerEndpoint<List<_ivvfdssk.SubscriptionPlan>>(
+        'subscription',
+        'listPlans',
+        {},
+      );
+
+  /// Creates an incomplete subscription to [priceId] and returns the client
+  /// secret of its first invoice. The app confirms the payment with it.
+  _ida.Future<String> subscribe(String priceId) =>
+      caller.callServerEndpoint<String>(
+        'subscription',
+        'subscribe',
+        {'priceId': priceId},
+      );
 
   /// The signed-in user's latest subscription, or null without one.
   _ida.Future<_iymgrjvn.Subscription?> getSubscription() =>

@@ -17,16 +17,20 @@ import 'package:serverpod_auth_core_server/serverpod_auth_core_server.dart'
     as _iacs;
 import 'package:serverpod_auth_idp_server/serverpod_auth_idp_server.dart'
     as _iais;
+import 'package:stripepod_server/src/generated/model/subscription_plan.dart'
+    as _i6fb9z1t;
 import 'model/payment.dart' as _ikfleofm;
 import 'model/payment_status.dart' as _i00yjj1v;
 import 'model/product.dart' as _igfqb4xa;
 import 'model/stripe_payment_info.dart' as _i6iefg2g;
 import 'model/subscription.dart' as _im2aj3mi;
+import 'model/subscription_plan.dart' as _i8juarg7;
 export 'model/payment.dart';
 export 'model/payment_status.dart';
 export 'model/product.dart';
 export 'model/stripe_payment_info.dart';
 export 'model/subscription.dart';
+export 'model/subscription_plan.dart';
 
 class Protocol extends _is.DatabaseSerializationManager
     implements _is.DatabaseProtocolDeserializationProvider {
@@ -46,11 +50,14 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_igfqb4xa.Product>,
           _is.getType<_i6iefg2g.StripePaymentInfo>,
           _is.getType<_im2aj3mi.Subscription>,
+          _is.getType<_i8juarg7.SubscriptionPlan>,
           _is.getType<_ikfleofm.Payment?>,
           _is.getType<_i00yjj1v.PaymentStatus?>,
           _is.getType<_igfqb4xa.Product?>,
           _is.getType<_i6iefg2g.StripePaymentInfo?>,
           _is.getType<_im2aj3mi.Subscription?>,
+          _is.getType<_i8juarg7.SubscriptionPlan?>,
+          _is.getType<List<_i6fb9z1t.SubscriptionPlan>>,
         ],
         modules: const [
           _iais.Protocol.new,
@@ -63,6 +70,7 @@ class Protocol extends _is.DatabaseSerializationManager
           'Product',
           'StripePaymentInfo',
           'Subscription',
+          'SubscriptionPlan',
         ],
       );
 
@@ -264,6 +272,9 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _im2aj3mi.Subscription) {
       return _im2aj3mi.Subscription.fromJson(data) as T;
     }
+    if (t == _i8juarg7.SubscriptionPlan) {
+      return _i8juarg7.SubscriptionPlan.fromJson(data) as T;
+    }
     if (t == _is.getType<_ikfleofm.Payment?>()) {
       return (data != null ? _ikfleofm.Payment.fromJson(data) : null) as T;
     }
@@ -280,6 +291,16 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (t == _is.getType<_im2aj3mi.Subscription?>()) {
       return (data != null ? _im2aj3mi.Subscription.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_i8juarg7.SubscriptionPlan?>()) {
+      return (data != null ? _i8juarg7.SubscriptionPlan.fromJson(data) : null)
+          as T;
+    }
+    if (t == List<_i6fb9z1t.SubscriptionPlan>) {
+      return (data as List)
+              .map((e) => deserialize<_i6fb9z1t.SubscriptionPlan>(e))
+              .toList()
+          as T;
     }
     final modules = deserializationMetadata.modulesForDeserialization(
       t,
@@ -301,6 +322,7 @@ class Protocol extends _is.DatabaseSerializationManager
       _igfqb4xa.Product => 'Product',
       _i6iefg2g.StripePaymentInfo => 'StripePaymentInfo',
       _im2aj3mi.Subscription => 'Subscription',
+      _i8juarg7.SubscriptionPlan => 'SubscriptionPlan',
       _ => null,
     };
   }
@@ -325,6 +347,8 @@ class Protocol extends _is.DatabaseSerializationManager
         return 'StripePaymentInfo';
       case _im2aj3mi.Subscription():
         return 'Subscription';
+      case _i8juarg7.SubscriptionPlan():
+        return 'SubscriptionPlan';
     }
     className = _iais.Protocol().getClassNameForObject(data);
     if (className != null) {
@@ -365,6 +389,9 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (dataClassName == 'Subscription') {
       return deserialize<_im2aj3mi.Subscription>(data['data']);
+    }
+    if (dataClassName == 'SubscriptionPlan') {
+      return deserialize<_i8juarg7.SubscriptionPlan>(data['data']);
     }
     if (dataClassName.startsWith('serverpod_auth_idp.')) {
       return _iais.Protocol().deserializeByClassName({

@@ -15,5 +15,6 @@ pay:
 product:
   - getProduct:
 subscription:
+  - listPlans:
   - subscribe:
   - getSubscription:

@@ -23,6 +23,8 @@ import 'package:stripepod_server/src/generated/model/stripe_payment_info.dart'
     as _ibie7jzo;
 import 'package:stripepod_server/src/generated/model/subscription.dart'
     as _iq55qx6j;
+import 'package:stripepod_server/src/generated/model/subscription_plan.dart'
+    as _i6fb9z1t;
 import 'package:stripepod_server/src/generated/protocol.dart';
 import 'package:stripepod_server/src/generated/endpoints.dart';
 export 'package:serverpod_test/serverpod_test_public_exports.dart';
@@ -640,7 +642,40 @@ class _SubscriptionEndpoint {
 
   final _is.SerializationManager _serializationManager;
 
-  _ida.Future<String> subscribe(_ist.TestSessionBuilder sessionBuilder) async {
+  _ida.Future<List<_i6fb9z1t.SubscriptionPlan>> listPlans(
+    _ist.TestSessionBuilder sessionBuilder,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'subscription',
+            method: 'listPlans',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'subscription',
+          methodName: 'listPlans',
+          parameters: _ist.testObjectToJson({}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<List<_i6fb9z1t.SubscriptionPlan>>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<String> subscribe(
+    _ist.TestSessionBuilder sessionBuilder,
+    String priceId,
+  ) async {
     return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
           (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
@@ -652,7 +687,7 @@ class _SubscriptionEndpoint {
           createSessionCallback: (_) => _localUniqueSession,
           endpointPath: 'subscription',
           methodName: 'subscribe',
-          parameters: _ist.testObjectToJson({}),
+          parameters: _ist.testObjectToJson({'priceId': priceId}),
           serializationManager: _serializationManager,
         );
         var _localReturnValue =

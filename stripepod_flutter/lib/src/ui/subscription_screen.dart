@@ -26,6 +26,7 @@ class SubscriptionScreen extends StatefulWidget {
 
 class _SubscriptionScreenState extends State<SubscriptionScreen> {
   Subscription? _subscription;
+  List<SubscriptionPlan> _plans = [];
   String _message = '';
   bool _loading = true;
   String? _clientSecret;
@@ -42,6 +43,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         await _awaitActivation();
       } else {
         _subscription = await widget.client.subscription.getSubscription();
+        _plans = await widget.client.subscription.listPlans();
         if (widget.redirectStatus == 'failed') _message = 'Payment failed';
       }
     } catch (e) {
@@ -58,14 +60,16 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     );
   }
 
-  Future<void> _subscribe() async {
+  Future<void> _subscribe(String priceId) async {
     setState(() {
       _loading = true;
       _message = '';
     });
 
     try {
-      final clientSecret = await widget.client.subscription.subscribe();
+      final clientSecret = await widget.client.subscription.subscribe(
+        priceId,
+      );
       if (kIsWeb) {
         if (mounted) {
           setState(() {
@@ -114,8 +118,6 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('StripePod monthly: \$10 per month'),
-              const SizedBox(height: 16),
               if (status != null) Text('Status: $status'),
               if (status == 'active' && periodEnd != null)
                 Text(
@@ -132,11 +134,18 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                         setState(() => _message = 'Failed to pay: $error'),
                   ),
                 )
-              else if (status != 'active' && status != 'past_due')
-                ElevatedButton(
-                  onPressed: _subscribe,
-                  child: const Text('Subscribe'),
-                ),
+              else if (status != 'active' && status != 'past_due') ...[
+                if (_plans.isEmpty) const Text('No plans found in Stripe'),
+                for (final plan in _plans)
+                  ListTile(
+                    title: Text(plan.name),
+                    subtitle: Text(_formatPrice(plan)),
+                    trailing: ElevatedButton(
+                      onPressed: () => _subscribe(plan.priceId),
+                      child: const Text('Select'),
+                    ),
+                  ),
+              ],
               const SizedBox(height: 16),
               Text(_message),
             ],
@@ -145,4 +154,12 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       ),
     );
   }
+}
+
+String _formatPrice(SubscriptionPlan plan) {
+  final amount =
+      '${(plan.unitAmount / 100).toStringAsFixed(2)} ${plan.currency.toUpperCase()}';
+  return plan.intervalCount == 1
+      ? '$amount per ${plan.interval}'
+      : '$amount every ${plan.intervalCount} ${plan.interval}s';
 }
