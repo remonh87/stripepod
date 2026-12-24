@@ -1,13 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:stripepod_client/stripepod_client.dart';
+import 'package:stripepod_flutter/src/ui/app_colors.dart';
 import 'package:stripepod_flutter/src/ui/sign_out_button.dart';
 import 'package:stripepod_flutter/src/wallet_config.dart';
-
-const _ink = Color(0xFF0E1330);
-const _muted = Color(0xFF5B6178);
-const _accent = Color(0xFF4F46E5);
-const _ground = Color(0xFFF4F5FA);
 
 class MenuScreen extends StatefulWidget {
   const MenuScreen({required this.client, super.key});
@@ -85,7 +81,11 @@ class _MenuScreenState extends State<MenuScreen> {
           title: 'Subscription',
           body: Text(
             description,
-            style: const TextStyle(fontSize: 15, height: 1.45, color: _muted),
+            style: const TextStyle(
+              fontSize: 15,
+              height: 1.45,
+              color: mutedColor,
+            ),
           ),
           action: subscribed ? 'Manage subscription' : 'See plans',
         );
@@ -93,7 +93,7 @@ class _MenuScreenState extends State<MenuScreen> {
     );
 
     return Scaffold(
-      backgroundColor: _ground,
+      backgroundColor: groundColor,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -107,7 +107,7 @@ class _MenuScreenState extends State<MenuScreen> {
                       width: 36,
                       height: 36,
                       decoration: BoxDecoration(
-                        color: _ink,
+                        color: inkColor,
                         borderRadius: BorderRadius.circular(11),
                       ),
                       child: const Icon(
@@ -122,7 +122,7 @@ class _MenuScreenState extends State<MenuScreen> {
                       style: TextStyle(
                         fontSize: 19,
                         fontWeight: FontWeight.w700,
-                        color: _ink,
+                        color: inkColor,
                       ),
                     ),
                     const Spacer(),
@@ -132,13 +132,13 @@ class _MenuScreenState extends State<MenuScreen> {
                         background: Color(0xFFFFF1DC),
                         foreground: Color(0xFF8A4B00),
                       ),
-                    SignOutButton(client: widget.client, color: _ink),
+                    SignOutButton(client: widget.client, color: inkColor),
                   ],
                 ),
                 const SizedBox(height: 32),
                 const Text(
                   'Welcome back',
-                  style: TextStyle(fontSize: 15, color: _muted),
+                  style: TextStyle(fontSize: 15, color: mutedColor),
                 ),
                 const SizedBox(height: 6),
                 const Text(
@@ -148,7 +148,7 @@ class _MenuScreenState extends State<MenuScreen> {
                     height: 1.15,
                     fontWeight: FontWeight.w700,
                     letterSpacing: -0.6,
-                    color: _ink,
+                    color: inkColor,
                   ),
                 ),
                 const SizedBox(height: 28),
@@ -176,12 +176,12 @@ class _MenuScreenState extends State<MenuScreen> {
                 const Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.lock_outline, size: 15, color: _muted),
+                    Icon(Icons.lock_outline, size: 15, color: mutedColor),
                     SizedBox(width: 8),
                     Flexible(
                       child: Text(
                         'Card details go straight to Stripe, never to our server.',
-                        style: TextStyle(fontSize: 13, color: _muted),
+                        style: TextStyle(fontSize: 13, color: mutedColor),
                       ),
                     ),
                   ],
@@ -219,12 +219,10 @@ class _MenuCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: accent ? _accent : Colors.white,
+      color: accent ? accentColor : Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(24),
-        side: accent
-            ? BorderSide.none
-            : const BorderSide(color: Color(0xFFE4E6EF)),
+        side: accent ? BorderSide.none : const BorderSide(color: borderColor),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -245,7 +243,10 @@ class _MenuCard extends StatelessWidget {
                           : const Color(0xFFEEEDFD),
                       borderRadius: BorderRadius.circular(16),
                     ),
-                    child: Icon(icon, color: accent ? Colors.white : _accent),
+                    child: Icon(
+                      icon,
+                      color: accent ? Colors.white : accentColor,
+                    ),
                   ),
                   const Spacer(),
                   ?badge,
@@ -258,7 +259,7 @@ class _MenuCard extends StatelessWidget {
                   fontSize: 23,
                   fontWeight: FontWeight.w700,
                   letterSpacing: -0.3,
-                  color: accent ? Colors.white : _ink,
+                  color: accent ? Colors.white : inkColor,
                 ),
               ),
               const SizedBox(height: 6),
@@ -271,17 +272,17 @@ class _MenuCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
-                      color: accent ? Colors.white : _accent,
+                      color: accent ? Colors.white : accentColor,
                     ),
                   ),
                   const Spacer(),
                   CircleAvatar(
                     radius: 18,
-                    backgroundColor: accent ? Colors.white : _ink,
+                    backgroundColor: accent ? Colors.white : inkColor,
                     child: Icon(
                       Icons.arrow_forward,
                       size: 18,
-                      color: accent ? _accent : Colors.white,
+                      color: accent ? accentColor : Colors.white,
                     ),
                   ),
                 ],

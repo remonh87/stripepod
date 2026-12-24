@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_stripe_web/flutter_stripe_web.dart';
-import 'package:go_router/go_router.dart';
 import 'package:stripepod_client/stripepod_client.dart';
-import 'package:stripepod_flutter/src/ui/sign_out_button.dart';
+import 'package:stripepod_flutter/src/ui/app_colors.dart';
+import 'package:stripepod_flutter/src/ui/checkout_parts.dart';
 import 'package:stripepod_flutter/src/ui/platforms/scrollable_payment_element.dart';
 
 class PayScreenWebImpl extends StatefulWidget {
@@ -19,33 +19,28 @@ class PayScreenWebImpl extends StatefulWidget {
 
 class _PayScreenWebImplState extends State<PayScreenWebImpl> {
   static const _desktopBreakpoint = 600.0;
+  static const _steps = [
+    ('Payment started', 'Our server asks Stripe to set up the payment.'),
+    ('Enter payment details', 'Fill in the form, or pick a wallet.'),
+    ('Confirmed by Stripe', 'Stripe sends you back here and tells our server.'),
+  ];
 
-  late final ValueNotifier<String?> clientSecretNotifier;
-  late final ValueNotifier<String> paymentResultNotifier;
-
-  @override
-  void initState() {
-    super.initState();
-    clientSecretNotifier = ValueNotifier(null);
-    paymentResultNotifier = ValueNotifier('');
-  }
-
-  @override
-  void dispose() {
-    clientSecretNotifier.dispose();
-    paymentResultNotifier.dispose();
-    super.dispose();
-  }
+  String? _clientSecret;
+  bool _loading = false;
+  String _message = '';
 
   void pay() async {
+    setState(() {
+      _loading = true;
+      _message = '';
+    });
     try {
       final paymentInfo = await widget.client.pay.pay(1);
-      paymentResultNotifier.value = 'Received intent starting paymentsheet';
-
-      clientSecretNotifier.value = paymentInfo.clientSecret;
+      _clientSecret = paymentInfo.clientSecret;
     } catch (e) {
-      paymentResultNotifier.value = 'Failed to pay: $e';
+      _message = 'Failed to pay: $e';
     }
+    if (mounted) setState(() => _loading = false);
   }
 
   void _confirmPayment() async {
@@ -58,125 +53,100 @@ class _PayScreenWebImplState extends State<PayScreenWebImpl> {
     );
   }
 
-  Widget _orderSummary() {
-    return const Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Text('StripePod demo'),
-            Spacer(),
-            Text('\$100'),
-          ],
-        ),
-        SizedBox(height: 16),
-        Divider(),
-        Row(
-          children: [
-            Text(
-              'Total',
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-            Spacer(),
-            Text(
-              '\$100',
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-          ],
-        ),
-      ],
+  Widget _button() {
+    final clientSecret = _clientSecret;
+    return CheckoutButton(
+      label: clientSecret == null ? 'Continue to payment' : 'Pay \$100.00',
+      onPressed: _loading
+          ? null
+          : clientSecret == null
+          ? pay
+          : _confirmPayment,
     );
   }
 
-  Widget _checkoutButton() {
-    return ElevatedButton(
-      style: ElevatedButton.styleFrom(
-        backgroundColor: Colors.indigo,
-      ),
-      onPressed: pay,
-      child: const Text(
-        'Checkout',
-        style: TextStyle(color: Colors.white),
-      ),
-    );
+  Widget _paymentElementOrHint() {
+    final clientSecret = _clientSecret;
+    return clientSecret == null
+        ? const Text(
+            'Start the payment to fill in your card details.',
+            style: TextStyle(fontSize: 15, color: mutedColor),
+          )
+        : ScrollablePaymentElement(clientSecret: clientSecret);
   }
 
-  Widget _confirmButton() {
-    return ElevatedButton(
-      style: ElevatedButton.styleFrom(
-        backgroundColor: Colors.indigo,
-      ),
-      onPressed: _confirmPayment,
-      child: const Text(
-        'Confirm Payment',
-        style: TextStyle(color: Colors.white),
-      ),
-    );
-  }
-
-  Widget _progressBox() {
-    return Container(
-      color: Colors.grey.withValues(alpha: 0.4),
-      height: 100,
-      padding: const EdgeInsets.all(16.0),
-      child: ValueListenableBuilder(
-        valueListenable: paymentResultNotifier,
-        builder: (context, result, child) {
-          return Text('Progress: \n\n $result');
-        },
-      ),
-    );
-  }
-
-  Widget _desktopLayout(String? clientSecret) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          flex: 2,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _orderSummary(),
-              if (clientSecret == null) ...[
-                const SizedBox(height: 32),
-                _checkoutButton(),
-              ] else ...[
-                const SizedBox(height: 32),
-                _confirmButton(),
-              ],
-              const SizedBox(height: 16),
-              _progressBox(),
-            ],
-          ),
-        ),
-        if (clientSecret != null) ...[
-          const SizedBox(width: 48),
-          Expanded(
-            flex: 3,
-            child: ScrollablePaymentElement(clientSecret: clientSecret),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _mobileLayout(String? clientSecret) {
+  Widget _statusAndMessage() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _orderSummary(),
-        if (clientSecret == null) ...[
-          const SizedBox(height: 32),
-          _checkoutButton(),
-        ] else ...[
-          const SizedBox(height: 24),
-          Expanded(child: ScrollablePaymentElement(clientSecret: clientSecret)),
-          const SizedBox(height: 16),
-          _confirmButton(),
+        PaymentSteps(steps: _steps, done: _clientSecret == null ? 0 : 1),
+        if (_message.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Text(_message, style: const TextStyle(color: Color(0xFFB42318))),
         ],
+      ],
+    );
+  }
+
+  Widget _desktopLayout() {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          flex: 2,
+          child: ListView(
+            children: [
+              const ProductCard(),
+              const SizedBox(height: 14),
+              const TotalRow(),
+              const SizedBox(height: 22),
+              _statusAndMessage(),
+            ],
+          ),
+        ),
+        const SizedBox(width: 24),
+        Expanded(
+          flex: 3,
+          child: CheckoutCard(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Payment details',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    color: inkColor,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Expanded(child: _paymentElementOrHint()),
+                const SizedBox(height: 18),
+                _button(),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _mobileLayout() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const ProductCard(),
+        const SizedBox(height: 14),
+        const TotalRow(),
         const SizedBox(height: 16),
-        _progressBox(),
+        Expanded(
+          child: _clientSecret == null
+              ? ListView(children: [_statusAndMessage()])
+              : _paymentElementOrHint(),
+        ),
+        const SizedBox(height: 16),
+        _button(),
       ],
     );
   }
@@ -184,52 +154,34 @@ class _PayScreenWebImplState extends State<PayScreenWebImpl> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: groundColor,
       appBar: AppBar(
-        backgroundColor: Colors.indigo,
-        title: const Text('Pay', style: TextStyle(color: Colors.white)),
-        actions: [
-          // flutter_stripe_web keeps one global Payment Element, so opening a
-          // second one would break the checkout on this screen.
-          ValueListenableBuilder(
-            valueListenable: clientSecretNotifier,
-            builder: (context, clientSecret, child) =>
-                clientSecret == null ? child! : const SizedBox.shrink(),
-            child: TextButton(
-              onPressed: () => context.push('/subscription'),
-              child: const Text(
-                'Subscription',
-                style: TextStyle(color: Colors.white),
-              ),
-            ),
-          ),
-          SignOutButton(client: widget.client),
-        ],
+        backgroundColor: groundColor,
+        foregroundColor: inkColor,
+        centerTitle: true,
+        title: const Text(
+          'Checkout',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+        ),
       ),
       body: SafeArea(
-        child: ValueListenableBuilder(
-          valueListenable: clientSecretNotifier,
-          builder: (context, clientSecret, child) {
-            return Padding(
-              padding: const EdgeInsets.all(24.0),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final isDesktop = constraints.maxWidth >= _desktopBreakpoint;
-                  return Align(
-                    alignment: Alignment.topCenter,
-                    child: SizedBox(
-                      width: isDesktop
-                          ? constraints.maxWidth.clamp(0, 1100)
-                          : constraints.maxWidth.clamp(0, 800),
-                      height: constraints.maxHeight,
-                      child: isDesktop
-                          ? _desktopLayout(clientSecret)
-                          : _mobileLayout(clientSecret),
-                    ),
-                  );
-                },
-              ),
-            );
-          },
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final isDesktop = constraints.maxWidth >= _desktopBreakpoint;
+              return Align(
+                alignment: Alignment.topCenter,
+                child: SizedBox(
+                  width: isDesktop
+                      ? constraints.maxWidth.clamp(0, 1100)
+                      : constraints.maxWidth.clamp(0, 800),
+                  height: constraints.maxHeight,
+                  child: isDesktop ? _desktopLayout() : _mobileLayout(),
+                ),
+              );
+            },
+          ),
         ),
       ),
     );
