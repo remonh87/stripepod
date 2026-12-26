@@ -7,6 +7,9 @@ fields:
   stripeSubscriptionId: String
   # Stripe's own status, for example incomplete, active or past_due
   status: String
+  # Null on rows from before the price was stored, until their next webhook
+  stripePriceId: String?
+  cancelAtPeriodEnd: bool, default=false
   currentPeriodEnd: DateTime?
   createdAt: DateTime
 indexes:

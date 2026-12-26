@@ -161,6 +161,13 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   Widget _overview(Subscription subscription) {
     final active = subscription.status == 'active';
     final periodEnd = subscription.currentPeriodEnd?.toLocal();
+    final plans = _sortedPlans;
+    // Null for rows stored before the price was, and for a price no longer listed.
+    final plan = plans
+        .where((plan) => plan.priceId == subscription.stripePriceId)
+        .firstOrNull;
+    final tier = plan == null ? 0 : plans.indexOf(plan) + 1;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -173,33 +180,98 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'YOUR SUBSCRIPTION',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.8,
-                  color: Color(0xFFA9AECB),
-                ),
+              Row(
+                children: [
+                  const Text(
+                    'CURRENT PLAN',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.8,
+                      color: Color(0xFFA9AECB),
+                    ),
+                  ),
+                  const Spacer(),
+                  _StatusBadge(active: active),
+                ],
               ),
-              const SizedBox(height: 10),
-              Text(
-                active ? 'Active' : 'Payment due',
-                style: TextStyle(
-                  fontSize: 40,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -1,
-                  color: active
-                      ? const Color(0xFF7CEBB3)
-                      : const Color(0xFFFFC98A),
+              if (plan != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  plan.name,
+                  style: const TextStyle(
+                    fontSize: 44,
+                    height: 1,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -1,
+                    color: Colors.white,
+                  ),
                 ),
-              ),
+                const SizedBox(height: 8),
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: _formatAmount(plan),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                      TextSpan(text: ' / ${_formatInterval(plan)}'),
+                    ],
+                  ),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    color: Color(0xFFD7DAEA),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    for (var i = 1; i <= plans.length; i++) ...[
+                      if (i > 1) const SizedBox(width: 6),
+                      Expanded(
+                        child: Container(
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: i <= tier
+                                ? const Color(0xFF8B85FF)
+                                : const Color(0xFF2E3458),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+              if (!active) ...[
+                const SizedBox(height: 12),
+                const Text(
+                  'Your last payment did not go through.',
+                  style: TextStyle(fontSize: 15, color: Color(0xFFD7DAEA)),
+                ),
+              ],
               const SizedBox(height: 8),
-              Text(
-                active
-                    ? 'Your subscription renews automatically.'
-                    : 'Your last payment did not go through.',
-                style: const TextStyle(fontSize: 15, color: Color(0xFFD7DAEA)),
+              DefaultTextStyle(
+                style: const TextStyle(fontSize: 13, color: Color(0xFFA9AECB)),
+                child: Row(
+                  children: [
+                    if (plan != null)
+                      Text(
+                        tier == plans.length
+                            ? 'Tier $tier of ${plans.length} · Highest'
+                            : 'Tier $tier of ${plans.length}',
+                      ),
+                    const Spacer(),
+                    if (periodEnd != null)
+                      Text(
+                        '${active ? 'Renews' : 'Period ends'} '
+                        '${_date(periodEnd)}',
+                      ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -209,12 +281,17 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
           child: Column(
             children: [
-              if (periodEnd != null)
+              if (active && plan != null && periodEnd != null) ...[
                 _detail(
-                  active ? 'Renews on' : 'Period ends on',
-                  _date(periodEnd),
+                  'Next payment',
+                  '${_formatAmount(plan)} on ${_date(periodEnd)}',
                 ),
-              if (periodEnd != null) const Divider(height: 1),
+                const Divider(height: 1),
+              ],
+              if (plan != null) ...[
+                _detail('Billing', 'Every ${_formatInterval(plan)}'),
+                const Divider(height: 1),
+              ],
               _detail('Member since', _date(subscription.createdAt.toLocal())),
             ],
           ),
@@ -229,13 +306,16 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       child: Row(
         children: [
           Text(label, style: const TextStyle(fontSize: 15, color: mutedColor)),
-          const Spacer(),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              color: inkColor,
+          const SizedBox(width: 16),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: inkColor,
+              ),
             ),
           ),
         ],
@@ -243,10 +323,12 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     );
   }
 
+  // The most expensive plan is the highest tier.
+  List<SubscriptionPlan> get _sortedPlans =>
+      [..._plans]..sort((a, b) => a.unitAmount.compareTo(b.unitAmount));
+
   Widget _planPicker() {
-    // The most expensive plan is the highest tier.
-    final plans = [..._plans]
-      ..sort((a, b) => a.unitAmount.compareTo(b.unitAmount));
+    final plans = _sortedPlans;
     final selected = plans
         .where((plan) => plan.priceId == _selectedPriceId)
         .firstOrNull;
@@ -406,12 +488,70 @@ class _PlanCard extends StatelessWidget {
   }
 }
 
-String _date(DateTime date) => date.toIso8601String().substring(0, 10);
+class _StatusBadge extends StatelessWidget {
+  const _StatusBadge({required this.active});
 
-String _formatPrice(SubscriptionPlan plan) {
-  final amount =
-      '${(plan.unitAmount / 100).toStringAsFixed(2)} ${plan.currency.toUpperCase()}';
-  return plan.intervalCount == 1
-      ? '$amount per ${plan.interval}'
-      : '$amount every ${plan.intervalCount} ${plan.interval}s';
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: active ? const Color(0x3317A05D) : const Color(0x33F79009),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(
+              color: active ? const Color(0xFF3DD68C) : const Color(0xFFFFC98A),
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            active ? 'Active' : 'Payment due',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: active ? const Color(0xFF7CEBB3) : const Color(0xFFFFC98A),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
+
+const _months = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+String _date(DateTime date) =>
+    '${date.day} ${_months[date.month - 1]} ${date.year}';
+
+String _formatAmount(SubscriptionPlan plan) =>
+    '${(plan.unitAmount / 100).toStringAsFixed(2)} ${plan.currency.toUpperCase()}';
+
+String _formatInterval(SubscriptionPlan plan) => plan.intervalCount == 1
+    ? plan.interval
+    : '${plan.intervalCount} ${plan.interval}s';
+
+String _formatPrice(SubscriptionPlan plan) => plan.intervalCount == 1
+    ? '${_formatAmount(plan)} per ${plan.interval}'
+    : '${_formatAmount(plan)} every ${_formatInterval(plan)}';

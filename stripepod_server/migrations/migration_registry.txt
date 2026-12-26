@@ -9,3 +9,4 @@
 20261007172059739-upgrade-4-0
 20261129081654509-add-auth
 20261221201327513-add-subscriptions
+20261226142457582-add-subscription-price-and-cancel

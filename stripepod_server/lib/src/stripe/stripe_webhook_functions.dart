@@ -58,12 +58,15 @@ Future<void> _syncSubscription(
 
   final response = await stripeApiClient.getSubscription(subscriptionId);
   final json = jsonDecode(response.body);
+  final item = json['items']['data'][0];
   await Subscription.db.updateRow(
     session,
     subscription.copyWith(
       status: json['status'] as String,
+      stripePriceId: item['price']['id'] as String,
+      cancelAtPeriodEnd: json['cancel_at_period_end'] as bool,
       currentPeriodEnd: DateTime.fromMillisecondsSinceEpoch(
-        (json['items']['data'][0]['current_period_end'] as int) * 1000,
+        (item['current_period_end'] as int) * 1000,
         isUtc: true,
       ),
     ),

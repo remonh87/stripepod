@@ -6,9 +6,11 @@ import 'package:stripepod_client/stripepod_client.dart';
 import 'package:stripepod_flutter/src/ui/subscription_screen.dart';
 
 class _FakeClient extends Client {
-  _FakeClient({this.status = 'active'}) : super('http://localhost:8080/');
+  _FakeClient({this.status = 'active', this.priceId = 'price_1'})
+    : super('http://localhost:8080/');
 
   final String status;
+  final String? priceId;
   Object? subscribedPriceId;
 
   @override
@@ -30,12 +32,21 @@ class _FakeClient extends Client {
               interval: 'month',
               intervalCount: 1,
             ),
+            SubscriptionPlan(
+              priceId: 'price_2',
+              name: 'Pro',
+              unitAmount: 2500,
+              currency: 'usd',
+              interval: 'month',
+              intervalCount: 1,
+            ),
           ],
           _ => Subscription(
             userId: const Uuid().v7obj(),
             stripeCustomerId: 'cus_1',
             stripeSubscriptionId: 'sub_1',
             status: status,
+            stripePriceId: priceId,
             currentPeriodEnd: DateTime(2027, 1, 15),
             createdAt: DateTime(2026, 12, 15),
           ),
@@ -45,22 +56,39 @@ class _FakeClient extends Client {
 }
 
 void main() {
-  testWidgets(
-    'shows status, renewal and start date of an active subscription',
-    (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        MaterialApp(home: SubscriptionScreen(client: _FakeClient())),
-      );
-      await tester.pumpAndSettle();
+  testWidgets('shows the plan, tier and dates of an active subscription', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(home: SubscriptionScreen(client: _FakeClient())),
+    );
+    await tester.pumpAndSettle();
 
-      expect(find.text('Active'), findsOneWidget);
-      expect(find.text('2027-01-15'), findsOneWidget);
-      expect(find.text('2026-12-15'), findsOneWidget);
-      expect(find.textContaining('Subscribe to'), findsNothing);
-    },
-  );
+    expect(find.text('Active'), findsOneWidget);
+    expect(find.text('Monthly'), findsOneWidget);
+    expect(find.text('10.00 USD / month', findRichText: true), findsOneWidget);
+    expect(find.text('Tier 1 of 2'), findsOneWidget);
+    expect(find.text('Renews 15 Jan 2027'), findsOneWidget);
+    expect(find.text('10.00 USD on 15 Jan 2027'), findsOneWidget);
+    expect(find.text('Every month'), findsOneWidget);
+    expect(find.text('15 Dec 2026'), findsOneWidget);
+    expect(find.textContaining('Subscribe to'), findsNothing);
+  });
+
+  testWidgets('without a stored price still shows status and dates', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(home: SubscriptionScreen(client: _FakeClient(priceId: null))),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Active'), findsOneWidget);
+    expect(find.text('Renews 15 Jan 2027'), findsOneWidget);
+    expect(find.text('15 Dec 2026'), findsOneWidget);
+    expect(find.textContaining('Tier'), findsNothing);
+    expect(find.text('Billing'), findsNothing);
+  });
 
   testWidgets(
     'subscribes to the selected plan; closing the sheet is no error',

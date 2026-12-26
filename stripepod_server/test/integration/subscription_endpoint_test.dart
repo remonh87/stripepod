@@ -122,6 +122,7 @@ void main() {
       expect(stored!.stripeSubscriptionId, 'sub_new');
       expect(stored.stripeCustomerId, 'cus_new');
       expect(stored.status, 'incomplete');
+      expect(stored.stripePriceId, 'price_test');
     });
 
     test('when subscribing again then reuses the customer', () async {

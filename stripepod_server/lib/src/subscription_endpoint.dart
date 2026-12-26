@@ -79,6 +79,7 @@ class SubscriptionEndpoint extends Endpoint {
         stripeCustomerId: customerId,
         stripeSubscriptionId: json['id'] as String,
         status: json['status'] as String,
+        stripePriceId: priceId,
         createdAt: DateTime.now(),
       ),
     );
