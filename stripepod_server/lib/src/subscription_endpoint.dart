@@ -111,6 +111,56 @@ class SubscriptionEndpoint extends Endpoint {
     );
   }
 
+  /// Moves the signed-in user's active subscription to the more expensive
+  /// [priceId] with the same billing interval and currency. The prorated
+  /// difference is charged at once; the plan only changes once it is paid.
+  Future<void> upgrade(Session session, String priceId) async {
+    final stripeApiClient = _stripeApiClient ?? session.stripeApiClient;
+    final subscription = await getSubscription(session);
+    if (subscription == null ||
+        subscription.status != 'active' ||
+        subscription.cancelAtPeriodEnd) {
+      throw ApiException(409, 'No subscription to upgrade');
+    }
+
+    // The app sends the price, so only the plans it was offered are accepted.
+    final plans = await listPlans(session);
+    final current = plans
+        .where((plan) => plan.priceId == subscription.stripePriceId)
+        .firstOrNull;
+    final target = plans.where((plan) => plan.priceId == priceId).firstOrNull;
+    if (current == null ||
+        target == null ||
+        target.unitAmount <= current.unitAmount ||
+        target.interval != current.interval ||
+        target.intervalCount != current.intervalCount ||
+        target.currency != current.currency) {
+      throw ApiException(400, 'Not an upgrade');
+    }
+
+    final stripeSubscription = jsonDecode(
+      (await stripeApiClient.getSubscription(
+        subscription.stripeSubscriptionId,
+      )).body,
+    );
+    final response = await stripeApiClient.upgradeSubscriptionItem(
+      subscriptionId: subscription.stripeSubscriptionId,
+      itemId: stripeSubscription['items']['data'][0]['id'] as String,
+      priceId: priceId,
+    );
+    final json = jsonDecode(response.body);
+    // When the payment did not go through, Stripe still returns the old price.
+    await Subscription.db.updateRow(
+      session,
+      subscription.copyWith(
+        stripePriceId: json['items']['data'][0]['price']['id'] as String,
+      ),
+    );
+    if (json['pending_update'] != null) {
+      throw ApiException(402, 'Payment failed');
+    }
+  }
+
   /// The signed-in user's latest subscription, or null without one.
   Future<Subscription?> getSubscription(Session session) {
     return Subscription.db.findFirstRow(

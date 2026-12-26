@@ -10,12 +10,15 @@ class _FakeClient extends Client {
     this.status = 'active',
     this.priceId = 'price_1',
     this.cancelFails = false,
+    this.upgradeFails = false,
   }) : super('http://localhost:8080/');
 
   final String status;
-  final String? priceId;
+  String? priceId;
   final bool cancelFails;
+  final bool upgradeFails;
   Object? subscribedPriceId;
+  Object? upgradedPriceId;
   int cancelCalls = 0;
 
   @override
@@ -26,12 +29,18 @@ class _FakeClient extends Client {
     bool authenticated = true,
   }) async {
     if (method == 'subscribe') subscribedPriceId = args['priceId'];
+    if (method == 'upgrade') {
+      upgradedPriceId = args['priceId'];
+      if (upgradeFails) throw Exception('Payment failed');
+      priceId = args['priceId'] as String;
+    }
     if (method == 'cancel') {
       cancelCalls++;
       if (cancelFails) throw Exception('Stripe is down');
     }
     return switch (method) {
           'subscribe' => 'pi_1_secret_2',
+          'upgrade' => null,
           'listPlans' => [
             SubscriptionPlan(
               priceId: 'price_1',
@@ -46,6 +55,22 @@ class _FakeClient extends Client {
               name: 'Pro',
               unitAmount: 2500,
               currency: 'usd',
+              interval: 'month',
+              intervalCount: 1,
+            ),
+            SubscriptionPlan(
+              priceId: 'price_3',
+              name: 'Yearly',
+              unitAmount: 9000,
+              currency: 'usd',
+              interval: 'year',
+              intervalCount: 1,
+            ),
+            SubscriptionPlan(
+              priceId: 'price_4',
+              name: 'Euro',
+              unitAmount: 3000,
+              currency: 'eur',
               interval: 'month',
               intervalCount: 1,
             ),
@@ -77,7 +102,7 @@ void main() {
     expect(find.text('Active'), findsOneWidget);
     expect(find.text('Monthly'), findsOneWidget);
     expect(find.text('10.00 USD / month', findRichText: true), findsOneWidget);
-    expect(find.text('Tier 1 of 2'), findsOneWidget);
+    expect(find.text('Tier 1 of 4'), findsOneWidget);
     expect(find.text('Renews 15 Jan 2027'), findsOneWidget);
     expect(find.text('10.00 USD on 15 Jan 2027'), findsOneWidget);
     expect(find.text('Every month'), findsOneWidget);
@@ -139,6 +164,8 @@ void main() {
       MaterialApp(home: SubscriptionScreen(client: client)),
     );
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Cancel subscription'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel subscription'));
     await tester.pumpAndSettle();
     expect(find.text('Cancel your Monthly plan?'), findsOneWidget);
@@ -183,5 +210,73 @@ void main() {
     expect(find.textContaining('Failed to cancel'), findsOneWidget);
     expect(find.text('Renews 15 Jan 2027'), findsOneWidget);
     expect(find.text('Cancel subscription'), findsOneWidget);
+  });
+
+  Future<void> openUpgradePicker(
+    WidgetTester tester,
+    _FakeClient client,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(home: SubscriptionScreen(client: client)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Want more? Go Pro'), findsOneWidget);
+    await tester.ensureVisible(find.text('Upgrade to Pro'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Upgrade to Pro'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('the upgrade picker offers only dearer plans billed alike', (
+    tester,
+  ) async {
+    await openUpgradePicker(tester, _FakeClient());
+
+    expect(find.text('Upgrade your plan'), findsOneWidget);
+    expect(find.text('Pro'), findsOneWidget);
+    expect(find.text('Monthly'), findsNothing);
+    expect(find.text('Yearly'), findsNothing);
+    expect(find.text('Euro'), findsNothing);
+    expect(find.text('You pay the prorated difference today.'), findsOneWidget);
+  });
+
+  testWidgets('the highest tier offers no upgrade', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SubscriptionScreen(client: _FakeClient(priceId: 'price_2')),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text("You're on the highest tier"), findsOneWidget);
+    expect(find.textContaining('Upgrade to'), findsNothing);
+  });
+
+  testWidgets('upgrading calls upgrade and shows the new plan', (
+    tester,
+  ) async {
+    final client = _FakeClient();
+    await openUpgradePicker(tester, client);
+
+    await tester.tap(find.text('Upgrade to Pro'));
+    await tester.pumpAndSettle();
+
+    expect(client.upgradedPriceId, 'price_2');
+    expect(find.text('Pro'), findsOneWidget);
+    expect(find.text('Tier 2 of 4'), findsOneWidget);
+    expect(find.textContaining('Failed'), findsNothing);
+  });
+
+  testWidgets('a failed upgrade shows the error and keeps the plan', (
+    tester,
+  ) async {
+    await openUpgradePicker(tester, _FakeClient(upgradeFails: true));
+
+    await tester.tap(find.text('Upgrade to Pro'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Failed to upgrade'), findsOneWidget);
+    expect(find.text('Monthly'), findsOneWidget);
+    expect(find.text('Want more? Go Pro'), findsOneWidget);
   });
 }

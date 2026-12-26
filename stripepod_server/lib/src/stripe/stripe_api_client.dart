@@ -111,6 +111,29 @@ class StripeApiClient {
     );
   }
 
+  // Stripe keeps the old price until the prorated invoice is paid.
+  Future<http.Response> upgradeSubscriptionItem({
+    required String subscriptionId,
+    required String itemId,
+    required String priceId,
+  }) {
+    return _executeRequest(
+      () => _httpClient.post(
+        Uri.parse('$_apiUrl/v1/subscriptions/$subscriptionId'),
+        headers: {
+          'Authorization': 'Bearer $_stripeServerKey',
+          'Stripe-Version': _subscriptionApiVersion,
+        },
+        body: {
+          'items[0][id]': itemId,
+          'items[0][price]': priceId,
+          'proration_behavior': 'always_invoice',
+          'payment_behavior': 'pending_if_incomplete',
+        },
+      ),
+    );
+  }
+
   Future<http.Response> listRecurringPrices() {
     return _executeRequest(
       () => _httpClient.get(

@@ -33,6 +33,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   bool _loading = true;
   String? _clientSecret;
   String? _selectedPriceId;
+  bool _choosingUpgrade = false;
 
   @override
   void initState() {
@@ -152,6 +153,43 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     if (mounted) setState(() => _loading = false);
   }
 
+  Future<void> _upgrade(String priceId) async {
+    setState(() {
+      _loading = true;
+      _message = '';
+    });
+    try {
+      await widget.client.subscription.upgrade(priceId);
+    } catch (e) {
+      _message = 'Failed to upgrade: $e';
+    }
+    try {
+      _subscription = await widget.client.subscription.getSubscription();
+    } catch (e) {
+      _message = 'Failed to load the subscription: $e';
+    }
+    if (mounted) {
+      setState(() {
+        _choosingUpgrade = false;
+        _loading = false;
+      });
+    }
+  }
+
+  // Null for rows stored before the price was, and for a price no longer listed.
+  SubscriptionPlan? get _currentPlan => _plans
+      .where((plan) => plan.priceId == _subscription?.stripePriceId)
+      .firstOrNull;
+
+  List<SubscriptionPlan> _upgradesFor(SubscriptionPlan plan) => [
+    for (final other in _sortedPlans)
+      if (other.unitAmount > plan.unitAmount &&
+          other.interval == plan.interval &&
+          other.intervalCount == plan.intervalCount &&
+          other.currency == plan.currency)
+        other,
+  ];
+
   @override
   Widget build(BuildContext context) {
     final status = _subscription?.status;
@@ -166,13 +204,28 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         clientSecret: clientSecret,
         onError: (error) => setState(() => _message = 'Failed to pay: $error'),
       );
+    } else if (subscribed && _choosingUpgrade) {
+      content = _planPicker(
+        offered: _upgradesFor(_currentPlan!),
+        title: 'Upgrade your plan',
+        subtitle: 'Your new plan starts right away.',
+        action: 'Upgrade to',
+        onConfirm: _upgrade,
+        footnote: 'You pay the prorated difference today.',
+      );
     } else if (subscribed) {
       content = ListView(children: [_overview(_subscription!)]);
     } else {
-      content = _planPicker();
+      content = _planPicker(
+        offered: _sortedPlans,
+        title: 'Choose a plan',
+        subtitle: 'Billed through Stripe. Cancel any time.',
+        action: 'Subscribe to',
+        onConfirm: _subscribe,
+      );
     }
 
-    return Scaffold(
+    final scaffold = Scaffold(
       backgroundColor: groundColor,
       appBar: AppBar(
         backgroundColor: groundColor,
@@ -207,6 +260,13 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         ),
       ),
     );
+    return PopScope(
+      canPop: !_choosingUpgrade,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _choosingUpgrade = false);
+      },
+      child: scaffold,
+    );
   }
 
   Widget _overview(Subscription subscription) {
@@ -214,11 +274,9 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     final cancelling = subscription.cancelAtPeriodEnd;
     final periodEnd = subscription.currentPeriodEnd?.toLocal();
     final plans = _sortedPlans;
-    // Null for rows stored before the price was, and for a price no longer listed.
-    final plan = plans
-        .where((plan) => plan.priceId == subscription.stripePriceId)
-        .firstOrNull;
+    final plan = _currentPlan;
     final tier = plan == null ? 0 : plans.indexOf(plan) + 1;
+    final upgrade = plan == null ? null : _upgradesFor(plan).firstOrNull;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -264,7 +322,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                   TextSpan(
                     children: [
                       TextSpan(
-                        text: _formatAmount(plan),
+                        text: _formatAmount(plan.unitAmount, plan.currency),
                         style: const TextStyle(
                           fontWeight: FontWeight.w600,
                           color: Colors.white,
@@ -341,7 +399,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                   periodEnd != null) ...[
                 _detail(
                   'Next payment',
-                  '${_formatAmount(plan)} on ${_date(periodEnd)}',
+                  '${_formatAmount(plan.unitAmount, plan.currency)} on ${_date(periodEnd)}',
                 ),
                 const Divider(height: 1),
               ],
@@ -353,6 +411,20 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
             ],
           ),
         ),
+        if (active && !cancelling && plan != null) ...[
+          const SizedBox(height: 14),
+          if (upgrade != null)
+            _UpgradeCard(
+              plan: plan,
+              upgrade: upgrade,
+              onPressed: () => setState(() {
+                _selectedPriceId = upgrade.priceId;
+                _choosingUpgrade = true;
+              }),
+            )
+          else
+            const _HighestTierCard(),
+        ],
         if (!cancelling) ...[
           const SizedBox(height: 24),
           OutlinedButton(
@@ -412,12 +484,19 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   List<SubscriptionPlan> get _sortedPlans =>
       [..._plans]..sort((a, b) => a.unitAmount.compareTo(b.unitAmount));
 
-  Widget _planPicker() {
+  Widget _planPicker({
+    required List<SubscriptionPlan> offered,
+    required String title,
+    required String subtitle,
+    required String action,
+    required void Function(String priceId) onConfirm,
+    String? footnote,
+  }) {
     final plans = _sortedPlans;
-    final selected = plans
+    final selected = offered
         .where((plan) => plan.priceId == _selectedPriceId)
         .firstOrNull;
-    final selectedPlan = selected ?? plans.firstOrNull;
+    final selectedPlan = selected ?? offered.firstOrNull;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -425,9 +504,9 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         Expanded(
           child: ListView(
             children: [
-              const Text(
-                'Choose a plan',
-                style: TextStyle(
+              Text(
+                title,
+                style: const TextStyle(
                   fontSize: 32,
                   fontWeight: FontWeight.w700,
                   letterSpacing: -0.6,
@@ -435,20 +514,20 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
-                'Billed through Stripe. Cancel any time.',
-                style: TextStyle(fontSize: 15, color: mutedColor),
+              Text(
+                subtitle,
+                style: const TextStyle(fontSize: 15, color: mutedColor),
               ),
               const SizedBox(height: 24),
-              if (plans.isEmpty)
+              if (offered.isEmpty)
                 const Text(
                   'No plans found in Stripe',
                   style: TextStyle(color: mutedColor),
                 ),
-              for (final (tier, plan) in plans.indexed) ...[
+              for (final plan in offered) ...[
                 _PlanCard(
                   plan: plan,
-                  tier: tier,
+                  tier: plans.indexOf(plan),
                   tiers: plans.length,
                   selected: plan == selectedPlan,
                   onTap: () => setState(() => _selectedPriceId = plan.priceId),
@@ -461,9 +540,17 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         if (selectedPlan != null) ...[
           const SizedBox(height: 16),
           CheckoutButton(
-            label: 'Subscribe to ${selectedPlan.name}',
-            onPressed: () => _subscribe(selectedPlan.priceId),
+            label: '$action ${selectedPlan.name}',
+            onPressed: () => onConfirm(selectedPlan.priceId),
           ),
+          if (footnote != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              footnote,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 13, color: mutedColor),
+            ),
+          ],
         ],
       ],
     );
@@ -744,6 +831,132 @@ class _CancelFact extends StatelessWidget {
 
 const _dangerColor = Color(0xFFB42318);
 
+class _UpgradeCard extends StatelessWidget {
+  const _UpgradeCard({
+    required this.plan,
+    required this.upgrade,
+    required this.onPressed,
+  });
+
+  final SubscriptionPlan plan;
+
+  /// The cheapest plan above [plan] the subscription can move to.
+  final SubscriptionPlan upgrade;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final difference = _formatAmount(
+      upgrade.unitAmount - plan.unitAmount,
+      upgrade.currency,
+    );
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF7F7FE),
+        border: Border.all(color: accentColor, width: 2),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _CardHeading(
+            icon: Icons.arrow_upward,
+            iconColor: Colors.white,
+            iconBackground: accentColor,
+            title: 'Want more? Go ${upgrade.name}',
+            text:
+                '${_formatAmount(upgrade.unitAmount, upgrade.currency)} / '
+                '${_formatInterval(upgrade)}, $difference more than '
+                '${plan.name}',
+          ),
+          const SizedBox(height: 14),
+          CheckoutButton(
+            label: 'Upgrade to ${upgrade.name}',
+            onPressed: onPressed,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HighestTierCard extends StatelessWidget {
+  const _HighestTierCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return const CheckoutCard(
+      padding: EdgeInsets.all(18),
+      child: _CardHeading(
+        icon: Icons.star_outline,
+        iconColor: Color(0xFF0F6B42),
+        iconBackground: Color(0xFFE2F5EA),
+        title: "You're on the highest tier",
+        text: 'There is no higher plan to upgrade to.',
+      ),
+    );
+  }
+}
+
+class _CardHeading extends StatelessWidget {
+  const _CardHeading({
+    required this.icon,
+    required this.iconColor,
+    required this.iconBackground,
+    required this.title,
+    required this.text,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final Color iconBackground;
+  final String title;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: iconBackground,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Icon(icon, color: iconColor, size: 22),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: inkColor,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                text,
+                style: const TextStyle(
+                  fontSize: 13,
+                  height: 1.4,
+                  color: mutedColor,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _StatusBadge extends StatelessWidget {
   const _StatusBadge({required this.active});
 
@@ -801,13 +1014,13 @@ const _months = [
 String _date(DateTime date) =>
     '${date.day} ${_months[date.month - 1]} ${date.year}';
 
-String _formatAmount(SubscriptionPlan plan) =>
-    '${(plan.unitAmount / 100).toStringAsFixed(2)} ${plan.currency.toUpperCase()}';
+String _formatAmount(int unitAmount, String currency) =>
+    '${(unitAmount / 100).toStringAsFixed(2)} ${currency.toUpperCase()}';
 
 String _formatInterval(SubscriptionPlan plan) => plan.intervalCount == 1
     ? plan.interval
     : '${plan.intervalCount} ${plan.interval}s';
 
 String _formatPrice(SubscriptionPlan plan) => plan.intervalCount == 1
-    ? '${_formatAmount(plan)} per ${plan.interval}'
-    : '${_formatAmount(plan)} every ${_formatInterval(plan)}';
+    ? '${_formatAmount(plan.unitAmount, plan.currency)} per ${plan.interval}'
+    : '${_formatAmount(plan.unitAmount, plan.currency)} every ${_formatInterval(plan)}';

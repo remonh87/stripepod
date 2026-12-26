@@ -18,4 +18,5 @@ subscription:
   - listPlans:
   - subscribe:
   - cancel:
+  - upgrade:
   - getSubscription:

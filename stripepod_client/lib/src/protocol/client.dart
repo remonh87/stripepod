@@ -320,6 +320,15 @@ class EndpointSubscription extends _isc.EndpointRef {
         {},
       );
 
+  /// Moves the signed-in user's active subscription to the more expensive
+  /// [priceId] with the same billing interval and currency. The prorated
+  /// difference is charged at once; the plan only changes once it is paid.
+  _ida.Future<void> upgrade(String priceId) => caller.callServerEndpoint<void>(
+    'subscription',
+    'upgrade',
+    {'priceId': priceId},
+  );
+
   /// The signed-in user's latest subscription, or null without one.
   _ida.Future<_iymgrjvn.Subscription?> getSubscription() =>
       caller.callServerEndpoint<_iymgrjvn.Subscription?>(

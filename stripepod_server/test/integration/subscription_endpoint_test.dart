@@ -15,18 +15,22 @@ void main() {
   withServerpod('Given Subscription endpoint', (sessionBuilder, endpoints) {
     final userId = const Uuid().v7obj();
     final requestedPaths = <String>[];
+    Map<String, String>? upgradeRequest;
+    var upgradePaymentFails = false;
 
     late TestSessionBuilder userSession;
 
     Map<String, dynamic> price(
       String id, {
       int? unitAmount = 1000,
+      String currency = 'usd',
+      String interval = 'month',
       bool productActive = true,
     }) => {
       'id': id,
       'unit_amount': unitAmount,
-      'currency': 'usd',
-      'recurring': {'interval': 'month', 'interval_count': 1},
+      'currency': currency,
+      'recurring': {'interval': interval, 'interval_count': 1},
       'product': {'name': 'Monthly', 'active': productActive},
     };
 
@@ -43,9 +47,48 @@ void main() {
                   price('price_test'),
                   price('price_tiered', unitAmount: null),
                   price('price_archived', productActive: false),
+                  price('price_cheap', unitAmount: 500),
+                  price('price_same'),
+                  price('price_pro', unitAmount: 2500),
+                  price('price_yearly', unitAmount: 2500, interval: 'year'),
+                  price('price_eur', unitAmount: 2500, currency: 'eur'),
                 ],
               },
               '/v1/customers' => {'id': 'cus_new'},
+              '/v1/subscriptions/sub_old' when request.method == 'GET' => {
+                'id': 'sub_old',
+                'items': {
+                  'data': [
+                    {
+                      'id': 'si_1',
+                      'price': {'id': 'price_test'},
+                    },
+                  ],
+                },
+              },
+              '/v1/subscriptions/sub_old'
+                  when request.bodyFields.containsKey('items[0][price]') =>
+                () {
+                  upgradeRequest = request.bodyFields;
+                  return {
+                    'id': 'sub_old',
+                    'items': {
+                      'data': [
+                        {
+                          'id': 'si_1',
+                          'price': {
+                            'id': upgradePaymentFails
+                                ? 'price_test'
+                                : request.bodyFields['items[0][price]'],
+                          },
+                        },
+                      ],
+                    },
+                    'pending_update': upgradePaymentFails
+                        ? {'expires_at': 1800000000}
+                        : null,
+                  };
+                }(),
               '/v1/subscriptions/sub_old' => {
                 'id': 'sub_old',
                 'cancel_at_period_end':
@@ -68,7 +111,12 @@ void main() {
       ),
     );
 
-    Future<void> insert(UuidValue owner, String status) async {
+    Future<void> insert(
+      UuidValue owner,
+      String status, {
+      String? priceId,
+      bool cancelAtPeriodEnd = false,
+    }) async {
       await Subscription.db.insertRow(
         sessionBuilder.build(),
         Subscription(
@@ -76,6 +124,8 @@ void main() {
           stripeCustomerId: 'cus_old',
           stripeSubscriptionId: 'sub_old',
           status: status,
+          stripePriceId: priceId,
+          cancelAtPeriodEnd: cancelAtPeriodEnd,
           createdAt: DateTime.now(),
         ),
       );
@@ -83,6 +133,8 @@ void main() {
 
     setUp(() {
       requestedPaths.clear();
+      upgradeRequest = null;
+      upgradePaymentFails = false;
       userSession = sessionBuilder.copyWith(
         authentication: AuthenticationOverride.authenticationInfo(
           userId.uuid,
@@ -94,7 +146,16 @@ void main() {
     test('when listing plans then returns fixed-price active ones', () async {
       final plans = await endpoint.listPlans(userSession.build());
 
-      expect(plans.map((plan) => plan.toJson()), [
+      expect(plans.map((plan) => plan.priceId), [
+        'price_test',
+        'price_cheap',
+        'price_same',
+        'price_pro',
+        'price_yearly',
+        'price_eur',
+      ]);
+      expect(
+        plans.first.toJson(),
         SubscriptionPlan(
           priceId: 'price_test',
           name: 'Monthly',
@@ -103,7 +164,7 @@ void main() {
           interval: 'month',
           intervalCount: 1,
         ).toJson(),
-      ]);
+      );
     });
 
     for (final priceId in ['price_unknown', 'price_tiered', 'price_archived']) {
@@ -183,6 +244,67 @@ void main() {
           throwsA(ApiException(404, 'No subscription to cancel')),
         );
         expect(requestedPaths, isEmpty);
+      });
+    }
+
+    test('when upgrading then the price changes and is stored', () async {
+      await insert(userId, 'active', priceId: 'price_test');
+
+      await endpoint.upgrade(userSession.build(), 'price_pro');
+
+      final stored = await endpoint.getSubscription(userSession.build());
+      expect(stored!.stripePriceId, 'price_pro');
+      expect(upgradeRequest, {
+        'items[0][id]': 'si_1',
+        'items[0][price]': 'price_pro',
+        'proration_behavior': 'always_invoice',
+        'payment_behavior': 'pending_if_incomplete',
+      });
+    });
+
+    test('when the upgrade payment fails then the price is kept', () async {
+      await insert(userId, 'active', priceId: 'price_test');
+      upgradePaymentFails = true;
+
+      await expectLater(
+        endpoint.upgrade(userSession.build(), 'price_pro'),
+        throwsA(ApiException(402, 'Payment failed')),
+      );
+
+      final stored = await endpoint.getSubscription(userSession.build());
+      expect(stored!.stripePriceId, 'price_test');
+    });
+
+    final notAnUpgrade = ApiException(400, 'Not an upgrade');
+    final notUpgradable = ApiException(409, 'No subscription to upgrade');
+    for (final (description, status, cancel, priceId, error) in [
+      ('a cheaper plan', 'active', false, 'price_cheap', notAnUpgrade),
+      ('an equal plan', 'active', false, 'price_same', notAnUpgrade),
+      ('another interval', 'active', false, 'price_yearly', notAnUpgrade),
+      ('another currency', 'active', false, 'price_eur', notAnUpgrade),
+      ('an unknown price', 'active', false, 'price_unknown', notAnUpgrade),
+      (
+        'a past due subscription',
+        'past_due',
+        false,
+        'price_pro',
+        notUpgradable,
+      ),
+      ('a pending cancel', 'active', true, 'price_pro', notUpgradable),
+    ]) {
+      test('when upgrading $description then it is refused', () async {
+        await insert(
+          userId,
+          status,
+          priceId: 'price_test',
+          cancelAtPeriodEnd: cancel,
+        );
+
+        await expectLater(
+          endpoint.upgrade(userSession.build(), priceId),
+          throwsA(error),
+        );
+        expect(upgradeRequest, isNull);
       });
     }
 
