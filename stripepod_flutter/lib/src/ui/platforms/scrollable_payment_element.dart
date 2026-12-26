@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_stripe_web/flutter_stripe_web.dart';
-import 'package:web/web.dart' as web;
 
-class ScrollablePaymentElement extends StatefulWidget {
+/// PaymentElement is an HtmlElementView, so Flutter scroll views never see
+/// wheel or touch events over it. Capping it with `maxHeight` makes the
+/// package give its host div native CSS overflow, which the browser scrolls.
+/// A fixed `height` would not: the package clears that overflow every time
+/// Stripe's content resizes, such as when a payment method expands.
+class ScrollablePaymentElement extends StatelessWidget {
   const ScrollablePaymentElement({
     required this.clientSecret,
     super.key,
@@ -11,58 +15,17 @@ class ScrollablePaymentElement extends StatefulWidget {
   final String clientSecret;
 
   @override
-  State<ScrollablePaymentElement> createState() =>
-      _ScrollablePaymentElementState();
-}
-
-class _ScrollablePaymentElementState extends State<ScrollablePaymentElement> {
-  double? _paymentElementHeight;
-
-  /// PaymentElement is an HtmlElementView; Flutter scroll views never see
-  /// wheel/touch events over it. Cap the host div and use native CSS overflow
-  /// so the browser can scroll-chain from Stripe's iframe into that div.
-  Future<void> _enableNativePaymentElementScroll(double maxHeight) async {
-    final heightCss = '${maxHeight}px';
-    for (var i = 0; i < 120; i++) {
-      final el = web.document.getElementById('payment-element');
-      if (el != null) {
-        final htmlEl = el as web.HTMLElement;
-        htmlEl.style
-          ..height = heightCss
-          ..minHeight = heightCss
-          ..maxHeight = heightCss
-          ..overflowY = 'auto';
-        return;
-      }
-      await Future<void>.delayed(const Duration(milliseconds: 16));
-    }
-  }
-
-  void _scheduleNativeScroll(double height) {
-    if (_paymentElementHeight == height) {
-      return;
-    }
-    _paymentElementHeight = height;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _enableNativePaymentElementScroll(height);
-    });
-  }
-
-  @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final height = constraints.maxHeight;
-        _scheduleNativeScroll(height);
-        return SizedBox(
-          height: height,
-          width: double.infinity,
+        return Align(
+          alignment: Alignment.topCenter,
           child: PaymentElement(
             autofocus: true,
             enablePostalCode: true,
-            height: height,
+            maxHeight: constraints.maxHeight,
             onCardChanged: (_) {},
-            clientSecret: widget.clientSecret,
+            clientSecret: clientSecret,
           ),
         );
       },

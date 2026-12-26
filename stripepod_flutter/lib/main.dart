@@ -9,6 +9,7 @@ import 'package:stripepod_client/stripepod_client.dart';
 import 'package:stripepod_flutter/src/auth_redirect.dart';
 import 'package:stripepod_flutter/src/env.dart';
 import 'package:stripepod_flutter/src/ui/check_payment_web.dart';
+import 'package:stripepod_flutter/src/ui/menu_screen.dart';
 import 'package:stripepod_flutter/src/ui/pay_screen.dart';
 import 'package:stripepod_flutter/src/ui/pay_screen_web.dart';
 import 'package:stripepod_flutter/src/ui/sign_in_screen.dart';
@@ -66,14 +67,14 @@ void main() async {
       ),
       GoRoute(
         path: '/',
-        builder: (context, state) => kIsWeb
-            ? PayScreenWeb(
-                client: client,
-              )
-            : PayScreen(
-                client: client,
-              ),
+        builder: (context, state) => MenuScreen(client: client),
         routes: [
+          GoRoute(
+            path: 'pay',
+            builder: (context, state) => kIsWeb
+                ? PayScreenWeb(client: client)
+                : PayScreen(client: client),
+          ),
           GoRoute(
             path: 'subscription',
             builder: (context, state) => SubscriptionScreen(

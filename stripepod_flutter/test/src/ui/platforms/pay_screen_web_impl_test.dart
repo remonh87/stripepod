@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_stripe_web/flutter_stripe_web.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stripepod_client/stripepod_client.dart';
 import 'package:stripepod_flutter/src/ui/platforms/pay_screen_web_impl.dart';
@@ -32,18 +33,19 @@ void main() {
     expect(find.textContaining('Arkbridge'), findsNothing);
   });
 
-  testWidgets('hides the subscription button during a checkout', (
+  testWidgets('shows the card form after starting the payment', (
     tester,
   ) async {
     await tester.pumpWidget(
       MaterialApp(home: PayScreenWebImpl(client: _FakeClient())),
     );
-    expect(find.text('Subscription'), findsOneWidget);
+    expect(find.byType(PaymentElement), findsNothing);
 
-    await tester.tap(find.text('Checkout'));
+    await tester.tap(find.text('Continue to payment'));
     await tester.pump();
 
-    expect(find.text('Subscription'), findsNothing);
+    expect(find.byType(PaymentElement), findsOneWidget);
+    expect(find.text('Pay \$100.00'), findsOneWidget);
     // Lets the Payment Element's scroll setup finish its timers.
     await tester.pump(const Duration(seconds: 3));
   });

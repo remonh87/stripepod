@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
-import 'package:go_router/go_router.dart';
 import 'package:stripepod_client/stripepod_client.dart';
-import 'package:stripepod_flutter/src/ui/sign_out_button.dart';
+import 'package:stripepod_flutter/src/ui/app_colors.dart';
+import 'package:stripepod_flutter/src/ui/checkout_parts.dart';
 import 'package:stripepod_flutter/src/retry.dart';
 import 'package:stripepod_flutter/src/wallet_config.dart';
 
@@ -19,25 +19,23 @@ class PayScreen extends StatefulWidget {
 }
 
 class _PayScreenState extends State<PayScreen> {
-  late final ValueNotifier<bool> loadingNotifier;
-  late final ValueNotifier<String> paymentResultNotifier;
+  static const _steps = [
+    ('Payment started', 'Our server asks Stripe to set up the payment.'),
+    ('Payment sheet open', 'Enter a card or pick Apple Pay or Google Pay.'),
+    ('Confirmed by Stripe', 'Stripe tells our server the money came in.'),
+  ];
 
-  @override
-  void initState() {
-    super.initState();
-    loadingNotifier = ValueNotifier(false);
-    paymentResultNotifier = ValueNotifier('');
-  }
-
-  @override
-  void dispose() {
-    loadingNotifier.dispose();
-    paymentResultNotifier.dispose();
-    super.dispose();
-  }
+  /// How many of [_steps] are behind us.
+  int _done = 0;
+  bool _loading = false;
+  String _message = '';
 
   void pay() async {
-    loadingNotifier.value = true;
+    setState(() {
+      _loading = true;
+      _done = 0;
+      _message = '';
+    });
 
     // normally you would request them in the app checkout screen
     final billingDetails = BillingDetails(
@@ -56,7 +54,7 @@ class _PayScreenState extends State<PayScreen> {
 
     try {
       final paymentInfo = await widget.client.pay.pay(1);
-      paymentResultNotifier.value = 'Received intent starting paymentsheet';
+      if (mounted) setState(() => _done = 1);
       const countryCode = merchantCountryCode;
       await Stripe.instance.initPaymentSheet(
         paymentSheetParameters: SetupPaymentSheetParameters(
@@ -78,6 +76,7 @@ class _PayScreenState extends State<PayScreen> {
       );
 
       await Stripe.instance.presentPaymentSheet();
+      if (mounted) setState(() => _done = 2);
 
       final payment = await simpleRetry(
         action: () async {
@@ -86,93 +85,121 @@ class _PayScreenState extends State<PayScreen> {
         retryWhen: (payment) => payment.status == PaymentStatus.pending,
       );
 
-      paymentResultNotifier.value =
-          'Payment completed status: ${payment.status}';
+      if (payment.status == PaymentStatus.succeeded) {
+        _done = 3;
+      } else {
+        _message = 'Payment status: ${payment.status.name}';
+      }
     } catch (e) {
-      paymentResultNotifier.value = 'Failed to pay: $e';
+      _done = 0;
+      _message = 'Failed to pay: $e';
     }
 
-    loadingNotifier.value = false;
+    if (mounted) setState(() => _loading = false);
   }
 
   @override
   Widget build(BuildContext context) {
+    final succeeded = _done == _steps.length;
+    final label = switch (_done) {
+      _ when !_loading => succeeded ? 'Pay again' : 'Pay \$100.00',
+      0 => 'Starting payment…',
+      1 => 'Opening payment sheet…',
+      _ => 'Waiting for Stripe…',
+    };
+
     return Scaffold(
+      backgroundColor: groundColor,
       appBar: AppBar(
-        backgroundColor: Colors.indigo,
-        title: const Text('Pay', style: TextStyle(color: Colors.white)),
-        actions: [
-          TextButton(
-            onPressed: () => context.push('/subscription'),
-            child: const Text(
-              'Subscription',
-              style: TextStyle(color: Colors.white),
-            ),
-          ),
-          SignOutButton(client: widget.client),
-        ],
+        backgroundColor: groundColor,
+        foregroundColor: inkColor,
+        centerTitle: true,
+        title: const Text(
+          'Checkout',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+        ),
       ),
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(24.0),
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(height: 32),
-
-              Row(
-                children: [
-                  Text('StripePod demo'),
-                  Spacer(),
-                  Text('\$100'),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              const Divider(),
-              Row(
-                children: [
-                  Text(
-                    'Total',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  Spacer(),
-                  Text(
-                    '\$100',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 32),
-              ValueListenableBuilder(
-                valueListenable: loadingNotifier,
-                builder: (context, loading, child) {
-                  return ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.indigo,
-                    ),
-                    onPressed: loading ? null : pay,
-                    child: loading
-                        ? Center(child: CircularProgressIndicator())
-                        : Text('Pay', style: TextStyle(color: Colors.white)),
-                  );
-                },
-              ),
-              const SizedBox(height: 32),
-              Container(
-                color: Colors.grey.withValues(alpha: 0.4),
-                height: 200,
-                padding: const EdgeInsets.all(16.0),
-                child: ValueListenableBuilder(
-                  valueListenable: paymentResultNotifier,
-                  builder: (context, result, child) {
-                    return Text('Progress: \n\n $result');
-                  },
+              Expanded(
+                child: ListView(
+                  children: [
+                    const ProductCard(),
+                    const SizedBox(height: 14),
+                    const TotalRow(),
+                    const SizedBox(height: 22),
+                    PaymentSteps(steps: _steps, done: _done),
+                    if (succeeded) ...[
+                      const SizedBox(height: 14),
+                      const _Banner(
+                        text: 'Payment succeeded',
+                        icon: Icons.check_circle_outline,
+                        background: Color(0xFFE2F5EA),
+                        foreground: Color(0xFF0F6B42),
+                      ),
+                    ],
+                    if (_message.isNotEmpty) ...[
+                      const SizedBox(height: 14),
+                      _Banner(
+                        text: _message,
+                        icon: Icons.error_outline,
+                        background: const Color(0xFFFDECEA),
+                        foreground: const Color(0xFFB42318),
+                      ),
+                    ],
+                  ],
                 ),
               ),
+              const SizedBox(height: 16),
+              CheckoutButton(label: label, onPressed: _loading ? null : pay),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _Banner extends StatelessWidget {
+  const _Banner({
+    required this.text,
+    required this.icon,
+    required this.background,
+    required this.foreground,
+  });
+
+  final String text;
+  final IconData icon;
+  final Color background;
+  final Color foreground;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: foreground),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: foreground,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

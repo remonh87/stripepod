@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_stripe_web/flutter_stripe_web.dart';
+import 'package:stripepod_flutter/src/ui/checkout_parts.dart';
 import 'package:stripepod_flutter/src/ui/platforms/scrollable_payment_element.dart';
 
 class SubscriptionPayment extends StatelessWidget {
@@ -33,10 +34,7 @@ class SubscriptionPayment extends StatelessWidget {
       children: [
         Expanded(child: ScrollablePaymentElement(clientSecret: clientSecret)),
         const SizedBox(height: 16),
-        ElevatedButton(
-          onPressed: _confirm,
-          child: const Text('Confirm Payment'),
-        ),
+        CheckoutButton(label: 'Confirm payment', onPressed: _confirm),
       ],
     );
   }
