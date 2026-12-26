@@ -6,12 +6,17 @@ import 'package:stripepod_client/stripepod_client.dart';
 import 'package:stripepod_flutter/src/ui/subscription_screen.dart';
 
 class _FakeClient extends Client {
-  _FakeClient({this.status = 'active', this.priceId = 'price_1'})
-    : super('http://localhost:8080/');
+  _FakeClient({
+    this.status = 'active',
+    this.priceId = 'price_1',
+    this.cancelFails = false,
+  }) : super('http://localhost:8080/');
 
   final String status;
   final String? priceId;
+  final bool cancelFails;
   Object? subscribedPriceId;
+  int cancelCalls = 0;
 
   @override
   Future<T> callServerEndpoint<T>(
@@ -21,6 +26,10 @@ class _FakeClient extends Client {
     bool authenticated = true,
   }) async {
     if (method == 'subscribe') subscribedPriceId = args['priceId'];
+    if (method == 'cancel') {
+      cancelCalls++;
+      if (cancelFails) throw Exception('Stripe is down');
+    }
     return switch (method) {
           'subscribe' => 'pi_1_secret_2',
           'listPlans' => [
@@ -47,6 +56,7 @@ class _FakeClient extends Client {
             stripeSubscriptionId: 'sub_1',
             status: status,
             stripePriceId: priceId,
+            cancelAtPeriodEnd: cancelCalls > 0,
             currentPeriodEnd: DateTime(2027, 1, 15),
             createdAt: DateTime(2026, 12, 15),
           ),
@@ -120,4 +130,58 @@ void main() {
       expect(find.text('Subscribe to Monthly'), findsOneWidget);
     },
   );
+
+  Future<void> openCancelSheet(WidgetTester tester, _FakeClient client) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(home: SubscriptionScreen(client: client)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel subscription'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cancel your Monthly plan?'), findsOneWidget);
+  }
+
+  testWidgets('confirming the cancel shows the end date and hides Cancel', (
+    tester,
+  ) async {
+    final client = _FakeClient();
+    await openCancelSheet(tester, client);
+
+    await tester.tap(find.text('Yes, cancel subscription'));
+    await tester.pumpAndSettle();
+
+    expect(client.cancelCalls, 1);
+    expect(find.text('Cancels on 15 Jan 2027'), findsOneWidget);
+    expect(find.text('Cancel subscription'), findsNothing);
+    expect(find.text('Next payment'), findsNothing);
+  });
+
+  testWidgets('keeping the plan calls nothing', (tester) async {
+    final client = _FakeClient();
+    await openCancelSheet(tester, client);
+
+    await tester.tap(find.text('Keep my plan'));
+    await tester.pumpAndSettle();
+
+    expect(client.cancelCalls, 0);
+    expect(find.text('Cancel your Monthly plan?'), findsNothing);
+    expect(find.text('Renews 15 Jan 2027'), findsOneWidget);
+  });
+
+  testWidgets('a failed cancel shows an error and keeps the overview', (
+    tester,
+  ) async {
+    final client = _FakeClient(cancelFails: true);
+    await openCancelSheet(tester, client);
+
+    await tester.tap(find.text('Yes, cancel subscription'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Failed to cancel'), findsOneWidget);
+    expect(find.text('Renews 15 Jan 2027'), findsOneWidget);
+    expect(find.text('Cancel subscription'), findsOneWidget);
+  });
 }

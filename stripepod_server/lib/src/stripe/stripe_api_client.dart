@@ -98,6 +98,19 @@ class StripeApiClient {
     );
   }
 
+  Future<http.Response> cancelSubscriptionAtPeriodEnd(String subscriptionId) {
+    return _executeRequest(
+      () => _httpClient.post(
+        Uri.parse('$_apiUrl/v1/subscriptions/$subscriptionId'),
+        headers: {
+          'Authorization': 'Bearer $_stripeServerKey',
+          'Stripe-Version': _subscriptionApiVersion,
+        },
+        body: {'cancel_at_period_end': 'true'},
+      ),
+    );
+  }
+
   Future<http.Response> listRecurringPrices() {
     return _executeRequest(
       () => _httpClient.get(

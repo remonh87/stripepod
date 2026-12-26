@@ -101,6 +101,57 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     if (mounted) setState(() => _loading = false);
   }
 
+  Future<void> _cancel(SubscriptionPlan? plan) async {
+    final periodEnd = _subscription?.currentPeriodEnd?.toLocal();
+    final confirmed = MediaQuery.sizeOf(context).width >= 600
+        ? await showDialog<bool>(
+            context: context,
+            builder: (context) => Dialog(
+              backgroundColor: Colors.white,
+              insetPadding: const EdgeInsets.all(24),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(28),
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: _CancelConfirmation(
+                  plan: plan,
+                  periodEnd: periodEnd,
+                  wide: true,
+                ),
+              ),
+            ),
+          )
+        : await showModalBottomSheet<bool>(
+            context: context,
+            backgroundColor: Colors.white,
+            showDragHandle: true,
+            isScrollControlled: true,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+            ),
+            builder: (context) => SafeArea(
+              child: _CancelConfirmation(
+                plan: plan,
+                periodEnd: periodEnd,
+                wide: false,
+              ),
+            ),
+          );
+    if (confirmed != true) return;
+
+    setState(() {
+      _loading = true;
+      _message = '';
+    });
+    try {
+      _subscription = await widget.client.subscription.cancel();
+    } catch (e) {
+      _message = 'Failed to cancel: $e';
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
   @override
   Widget build(BuildContext context) {
     final status = _subscription?.status;
@@ -146,7 +197,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                     const SizedBox(height: 12),
                     Text(
                       _message,
-                      style: const TextStyle(color: Color(0xFFB42318)),
+                      style: const TextStyle(color: _dangerColor),
                     ),
                   ],
                 ],
@@ -160,6 +211,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
 
   Widget _overview(Subscription subscription) {
     final active = subscription.status == 'active';
+    final cancelling = subscription.cancelAtPeriodEnd;
     final periodEnd = subscription.currentPeriodEnd?.toLocal();
     final plans = _sortedPlans;
     // Null for rows stored before the price was, and for a price no longer listed.
@@ -256,7 +308,9 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
               const SizedBox(height: 8),
               DefaultTextStyle(
                 style: const TextStyle(fontSize: 13, color: Color(0xFFA9AECB)),
-                child: Row(
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: 12,
                   children: [
                     if (plan != null)
                       Text(
@@ -264,12 +318,12 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                             ? 'Tier $tier of ${plans.length} · Highest'
                             : 'Tier $tier of ${plans.length}',
                       ),
-                    const Spacer(),
                     if (periodEnd != null)
-                      Text(
-                        '${active ? 'Renews' : 'Period ends'} '
-                        '${_date(periodEnd)}',
-                      ),
+                      Text(switch ((cancelling, active)) {
+                        (true, _) => 'Cancels on ${_date(periodEnd)}',
+                        (false, true) => 'Renews ${_date(periodEnd)}',
+                        (false, false) => 'Period ends ${_date(periodEnd)}',
+                      }),
                   ],
                 ),
               ),
@@ -281,7 +335,10 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
           child: Column(
             children: [
-              if (active && plan != null && periodEnd != null) ...[
+              if (active &&
+                  !cancelling &&
+                  plan != null &&
+                  periodEnd != null) ...[
                 _detail(
                   'Next payment',
                   '${_formatAmount(plan)} on ${_date(periodEnd)}',
@@ -296,6 +353,34 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
             ],
           ),
         ),
+        if (!cancelling) ...[
+          const SizedBox(height: 24),
+          OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              backgroundColor: Colors.white,
+              foregroundColor: _dangerColor,
+              side: const BorderSide(color: Color(0xFFF1C4C0)),
+              minimumSize: const Size.fromHeight(52),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              textStyle: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            onPressed: () => _cancel(plan),
+            child: const Text('Cancel subscription'),
+          ),
+          if (periodEnd != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              'You keep ${plan?.name ?? 'your plan'} until ${_date(periodEnd)}.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 12, color: mutedColor),
+            ),
+          ],
+        ],
       ],
     );
   }
@@ -487,6 +572,177 @@ class _PlanCard extends StatelessWidget {
     );
   }
 }
+
+class _CancelConfirmation extends StatelessWidget {
+  const _CancelConfirmation({
+    required this.plan,
+    required this.periodEnd,
+    required this.wide,
+  });
+
+  final SubscriptionPlan? plan;
+  final DateTime? periodEnd;
+
+  final bool wide;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = plan?.name;
+    final periodEnd = this.periodEnd;
+    final keep = FilledButton(
+      style: FilledButton.styleFrom(
+        backgroundColor: inkColor,
+        minimumSize: Size.fromHeight(wide ? 52 : 56),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+      ),
+      onPressed: () => Navigator.pop(context, false),
+      child: const Text('Keep my plan'),
+    );
+    final cancel = TextButton(
+      style: TextButton.styleFrom(
+        foregroundColor: _dangerColor,
+        minimumSize: Size.fromHeight(wide ? 52 : 48),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: wide
+              ? const BorderSide(color: Color(0xFFF1C4C0))
+              : BorderSide.none,
+        ),
+        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+      ),
+      onPressed: () => Navigator.pop(context, true),
+      child: Text(wide ? 'Yes, cancel' : 'Yes, cancel subscription'),
+    );
+
+    return Padding(
+      padding: wide
+          ? const EdgeInsets.all(32)
+          : const EdgeInsets.fromLTRB(24, 0, 24, 28),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFDECEA),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: const Icon(
+                  Icons.error_outline,
+                  color: _dangerColor,
+                  size: 26,
+                ),
+              ),
+              const Spacer(),
+              if (wide)
+                IconButton(
+                  tooltip: 'Close',
+                  color: mutedColor,
+                  onPressed: () => Navigator.pop(context, false),
+                  icon: const Icon(Icons.close),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Text(
+            name == null
+                ? 'Cancel your subscription?'
+                : 'Cancel your $name plan?',
+            style: const TextStyle(
+              fontSize: 26,
+              height: 1.2,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.4,
+              color: inkColor,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'You keep everything in ${name ?? 'your plan'} until the end of '
+            'this period.',
+            style: const TextStyle(
+              fontSize: 15,
+              height: 1.5,
+              color: mutedColor,
+            ),
+          ),
+          const SizedBox(height: 20),
+          if (periodEnd != null)
+            _CancelFact(
+              icon: Icons.calendar_today_outlined,
+              child: Text.rich(
+                TextSpan(
+                  text: '${name ?? 'Your plan'} stays active until ',
+                  children: [
+                    TextSpan(
+                      text: _date(periodEnd),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          const _CancelFact(
+            icon: Icons.credit_card_off_outlined,
+            child: Text('No more payments after that'),
+          ),
+          const _CancelFact(
+            icon: Icons.autorenew,
+            child: Text('Subscribe again any time'),
+          ),
+          const SizedBox(height: 16),
+          if (wide)
+            Row(
+              children: [
+                Expanded(child: cancel),
+                const SizedBox(width: 12),
+                Expanded(child: keep),
+              ],
+            )
+          else ...[
+            keep,
+            const SizedBox(height: 8),
+            cancel,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _CancelFact extends StatelessWidget {
+  const _CancelFact({required this.icon, required this.child});
+
+  final IconData icon;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: accentColor),
+          const SizedBox(width: 12),
+          Expanded(
+            child: DefaultTextStyle.merge(
+              style: const TextStyle(fontSize: 15, color: inkColor),
+              child: child,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+const _dangerColor = Color(0xFFB42318);
 
 class _StatusBadge extends StatelessWidget {
   const _StatusBadge({required this.active});

@@ -311,6 +311,15 @@ class EndpointSubscription extends _isc.EndpointRef {
         {'priceId': priceId},
       );
 
+  /// Cancels the signed-in user's subscription at the end of its period and
+  /// returns it as stored.
+  _ida.Future<_iymgrjvn.Subscription> cancel() =>
+      caller.callServerEndpoint<_iymgrjvn.Subscription>(
+        'subscription',
+        'cancel',
+        {},
+      );
+
   /// The signed-in user's latest subscription, or null without one.
   _ida.Future<_iymgrjvn.Subscription?> getSubscription() =>
       caller.callServerEndpoint<_iymgrjvn.Subscription?>(

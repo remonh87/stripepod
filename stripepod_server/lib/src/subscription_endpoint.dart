@@ -88,6 +88,29 @@ class SubscriptionEndpoint extends Endpoint {
         as String;
   }
 
+  /// Cancels the signed-in user's subscription at the end of its period and
+  /// returns it as stored.
+  Future<Subscription> cancel(Session session) async {
+    final stripeApiClient = _stripeApiClient ?? session.stripeApiClient;
+    final subscription = await getSubscription(session);
+    if (subscription == null ||
+        !{'active', 'past_due'}.contains(subscription.status)) {
+      throw ApiException(404, 'No subscription to cancel');
+    }
+
+    final response = await stripeApiClient.cancelSubscriptionAtPeriodEnd(
+      subscription.stripeSubscriptionId,
+    );
+    // Stored now so the app shows it before the webhook arrives.
+    return Subscription.db.updateRow(
+      session,
+      subscription.copyWith(
+        cancelAtPeriodEnd:
+            jsonDecode(response.body)['cancel_at_period_end'] as bool,
+      ),
+    );
+  }
+
   /// The signed-in user's latest subscription, or null without one.
   Future<Subscription?> getSubscription(Session session) {
     return Subscription.db.findFirstRow(

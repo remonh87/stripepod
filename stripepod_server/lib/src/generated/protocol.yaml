@@ -17,4 +17,5 @@ product:
 subscription:
   - listPlans:
   - subscribe:
+  - cancel:
   - getSubscription:

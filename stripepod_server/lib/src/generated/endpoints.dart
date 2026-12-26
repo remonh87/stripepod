@@ -375,6 +375,17 @@ class Endpoints extends _is.EndpointDispatch {
                         params['priceId'],
                       ),
         ),
+        'cancel': _is.MethodConnector(
+          name: 'cancel',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['subscription'] as _ilxj0xk8.SubscriptionEndpoint)
+                      .cancel(session),
+        ),
         'getSubscription': _is.MethodConnector(
           name: 'getSubscription',
           params: {},

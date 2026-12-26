@@ -46,6 +46,11 @@ void main() {
                 ],
               },
               '/v1/customers' => {'id': 'cus_new'},
+              '/v1/subscriptions/sub_old' => {
+                'id': 'sub_old',
+                'cancel_at_period_end':
+                    request.bodyFields['cancel_at_period_end'] == 'true',
+              },
               _ => {
                 'id': 'sub_new',
                 'status': 'incomplete',
@@ -153,6 +158,33 @@ void main() {
 
       expect(await endpoint.getSubscription(userSession.build()), isNull);
     });
+
+    test('when cancelling then it is cancelled at period end', () async {
+      await insert(userId, 'active');
+
+      final cancelled = await endpoint.cancel(userSession.build());
+
+      final stored = await endpoint.getSubscription(userSession.build());
+      expect(cancelled.cancelAtPeriodEnd, isTrue);
+      expect(stored!.cancelAtPeriodEnd, isTrue);
+      expect(requestedPaths, ['/v1/subscriptions/sub_old']);
+    });
+
+    for (final (description, owner, status) in [
+      ('without a subscription', null, null),
+      ('when only another user subscribed', const Uuid().v7obj(), 'active'),
+      ('when it is already canceled', userId, 'canceled'),
+    ]) {
+      test('$description then cancel is refused', () async {
+        if (owner != null) await insert(owner, status!);
+
+        await expectLater(
+          endpoint.cancel(userSession.build()),
+          throwsA(ApiException(404, 'No subscription to cancel')),
+        );
+        expect(requestedPaths, isEmpty);
+      });
+    }
 
     test('when not signed in then access is rejected', () async {
       await expectLater(
