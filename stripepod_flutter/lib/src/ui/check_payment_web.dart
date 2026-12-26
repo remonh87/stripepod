@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
+import 'package:go_router/go_router.dart';
 import 'package:stripepod_client/stripepod_client.dart';
 import 'package:stripepod_flutter/src/retry.dart';
+import 'package:stripepod_flutter/src/ui/app_colors.dart';
+import 'package:stripepod_flutter/src/ui/checkout_parts.dart';
 
+/// Where Stripe sends the browser back to after a web payment: waits for the
+/// webhook to settle the payment and shows how it ended.
 class CheckPaymentWebScreen extends StatefulWidget {
   const CheckPaymentWebScreen({
     required this.paymentIntentId,
@@ -18,93 +22,228 @@ class CheckPaymentWebScreen extends StatefulWidget {
 }
 
 class _CheckPaymentWebScreenState extends State<CheckPaymentWebScreen> {
-  late final ValueNotifier<String> paymentResultNotifier;
-  late final ValueNotifier<bool> loadingNotifier;
+  Payment? _payment;
+  Object? _error;
 
   @override
   void initState() {
     super.initState();
-    paymentResultNotifier = ValueNotifier('');
-    loadingNotifier = ValueNotifier(false);
-    SchedulerBinding.instance.addPostFrameCallback((_) {
-      checkPayment();
-    });
+    _checkPayment();
   }
 
-  @override
-  void dispose() {
-    paymentResultNotifier.dispose();
-    loadingNotifier.dispose();
-    super.dispose();
-  }
-
-  void checkPayment() async {
+  void _checkPayment() async {
     try {
-      loadingNotifier.value = true;
-      paymentResultNotifier.value = 'Checking payment status';
-
       final payment = await simpleRetry(
-        action: () async {
-          return widget.client.pay.getPaymentById(widget.paymentIntentId);
-        },
+        action: () => widget.client.pay.getPaymentById(widget.paymentIntentId),
         retryWhen: (payment) => payment.status == PaymentStatus.pending,
       );
-
-      paymentResultNotifier.value =
-          'Payment completed status: ${payment.status}';
-      loadingNotifier.value = false;
+      if (mounted) setState(() => _payment = payment);
     } catch (e) {
-      paymentResultNotifier.value = 'Failed to pay: $e';
+      if (mounted) setState(() => _error = e);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final payment = _payment;
+    final error = _error;
+
     return Scaffold(
+      backgroundColor: groundColor,
       appBar: AppBar(
-        backgroundColor: Colors.indigo,
-        title: const Text('Pay', style: TextStyle(color: Colors.white)),
+        backgroundColor: groundColor,
+        foregroundColor: inkColor,
+        centerTitle: true,
+        title: const Text(
+          'Checkout',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+        ),
       ),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: ValueListenableBuilder(
-            valueListenable: loadingNotifier,
-            builder: (context, loading, child) {
-              return Center(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: 800),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(24, 48, 24, 28),
+          children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: CheckoutCard(
+                  padding: const EdgeInsets.all(40),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const SizedBox(height: 32),
-                      ...loading
-                          ? [
-                              Text('Checking payment...'),
-                              const SizedBox(height: 16),
-                              Center(
-                                child: Container(
-                                  alignment: Alignment.center,
-                                  width: 16,
-                                  child: CircularProgressIndicator(),
-                                ),
-                              ),
-                            ]
-                          : [
-                              ValueListenableBuilder(
-                                valueListenable: paymentResultNotifier,
-                                builder: (context, result, child) {
-                                  return Text(result);
-                                },
-                              ),
-                            ],
+                      ...switch ((payment?.status, error)) {
+                        (_, final Object error) => _result(
+                          icon: Icons.error_outline,
+                          iconColor: _failedColor,
+                          circleColor: _failedTint,
+                          title: 'Could not check your payment',
+                          body: 'Reload this page to try again. $error',
+                        ),
+                        (null, _) => _result(
+                          icon: null,
+                          iconColor: accentColor,
+                          circleColor: _accentTint,
+                          title: 'Checking your payment…',
+                          body:
+                              'Stripe sent you back here. We are waiting for '
+                              'Stripe to confirm the payment, which usually '
+                              'takes a few seconds.',
+                        ),
+                        (PaymentStatus.succeeded, _) => [
+                          ..._result(
+                            icon: Icons.check,
+                            iconColor: Colors.white,
+                            circleColor: successColor,
+                            title: 'Payment succeeded',
+                            body: 'Thanks. Stripe confirmed your payment.',
+                          ),
+                          const SizedBox(height: 28),
+                          _Summary(payment: payment!),
+                        ],
+                        (PaymentStatus.pending, _) => _result(
+                          icon: Icons.schedule,
+                          iconColor: accentColor,
+                          circleColor: _accentTint,
+                          title: 'Payment still processing',
+                          body:
+                              'Stripe has not confirmed the payment yet. '
+                              'Reload this page in a minute to check again.',
+                        ),
+                        (_, _) => [
+                          ..._result(
+                            icon: Icons.close,
+                            iconColor: _failedColor,
+                            circleColor: _failedTint,
+                            title: 'Payment failed',
+                            body:
+                                'Nothing was charged. Try again, or use '
+                                'another card.',
+                          ),
+                          const SizedBox(height: 28),
+                          SizedBox(
+                            width: double.infinity,
+                            child: CheckoutButton(
+                              label: 'Try again',
+                              onPressed: () => context.go('/pay'),
+                            ),
+                          ),
+                        ],
+                      },
+                      const SizedBox(height: 16),
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          foregroundColor: accentColor,
+                          minimumSize: const Size(0, 48),
+                          textStyle: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        onPressed: () => context.go('/'),
+                        child: const Text('Back to home'),
+                      ),
                     ],
                   ),
                 ),
-              );
-            },
-          ),
+              ),
+            ),
+          ],
         ),
+      ),
+    );
+  }
+
+  /// The round icon, headline and explanation every outcome starts with.
+  /// A null [icon] shows a spinner.
+  List<Widget> _result({
+    required IconData? icon,
+    required Color iconColor,
+    required Color circleColor,
+    required String title,
+    required String body,
+  }) {
+    return [
+      Container(
+        width: 72,
+        height: 72,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(shape: BoxShape.circle, color: circleColor),
+        child: icon == null
+            ? SizedBox.square(
+                dimension: 30,
+                child: CircularProgressIndicator(
+                  strokeWidth: 3,
+                  color: iconColor,
+                ),
+              )
+            : Icon(icon, size: 36, color: iconColor),
+      ),
+      const SizedBox(height: 20),
+      Text(
+        title,
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          fontSize: 30,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.5,
+          color: inkColor,
+        ),
+      ),
+      const SizedBox(height: 8),
+      Text(
+        body,
+        textAlign: TextAlign.center,
+        style: const TextStyle(fontSize: 16, height: 1.5, color: mutedColor),
+      ),
+    ];
+  }
+}
+
+const _accentTint = Color(0xFFEEEDFD);
+const _failedColor = Color(0xFFB42318);
+const _failedTint = Color(0xFFFDECEA);
+
+class _Summary extends StatelessWidget {
+  const _Summary({required this.payment});
+
+  final Payment payment;
+
+  @override
+  Widget build(BuildContext context) {
+    final amount =
+        '${(payment.amount / 100).toStringAsFixed(2)} '
+        '${payment.currency.toUpperCase()}';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+      decoration: BoxDecoration(
+        color: groundColor,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        children: [
+          _row('Product', 'StripePod demo'),
+          const Divider(height: 1, color: borderColor),
+          _row('Amount', amount),
+        ],
+      ),
+    );
+  }
+
+  Widget _row(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        children: [
+          Text(label, style: const TextStyle(fontSize: 15, color: mutedColor)),
+          const Spacer(),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: inkColor,
+            ),
+          ),
+        ],
       ),
     );
   }
