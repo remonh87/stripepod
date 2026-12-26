@@ -1,3 +1,5 @@
 
 # FVM Version Cache
 .fvm/
+# Local specs and tickets
+.scratch/
