@@ -35,6 +35,8 @@ Future<void> handleStripeEvent({
       await _syncSubscription(session, subscriptionId, stripeApiClient);
     case 'customer.subscription.updated':
     case 'customer.subscription.deleted':
+    case 'customer.subscription.pending_update_applied':
+    case 'customer.subscription.pending_update_expired':
       await _syncSubscription(
         session,
         object['id'] as String,

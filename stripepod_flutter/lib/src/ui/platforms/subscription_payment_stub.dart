@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 class SubscriptionPayment extends StatelessWidget {
   const SubscriptionPayment({
     required this.clientSecret,
+    required this.returnPath,
     required this.onError,
     super.key,
   });
 
   final String clientSecret;
+  final String returnPath;
   final void Function(Object error) onError;
 
   @override

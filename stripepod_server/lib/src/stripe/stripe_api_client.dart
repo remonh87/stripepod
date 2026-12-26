@@ -134,6 +134,25 @@ class StripeApiClient {
     );
   }
 
+  Future<http.Response> getInvoice(String invoiceId) {
+    return _executeRequest(
+      () => _httpClient.get(
+        Uri.parse('$_apiUrl/v1/invoices/$invoiceId').replace(
+          queryParameters: {
+            'expand[]': [
+              'confirmation_secret',
+              'payments.data.payment.payment_intent',
+            ],
+          },
+        ),
+        headers: {
+          'Authorization': 'Bearer $_stripeServerKey',
+          'Stripe-Version': _subscriptionApiVersion,
+        },
+      ),
+    );
+  }
+
   Future<http.Response> listRecurringPrices() {
     return _executeRequest(
       () => _httpClient.get(

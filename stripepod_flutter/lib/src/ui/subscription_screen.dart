@@ -14,6 +14,7 @@ class SubscriptionScreen extends StatefulWidget {
   const SubscriptionScreen({
     required this.client,
     this.redirectStatus,
+    this.upgradeTo,
     super.key,
   });
 
@@ -21,6 +22,9 @@ class SubscriptionScreen extends StatefulWidget {
 
   /// Set by Stripe when the web payment redirects back to this screen.
   final String? redirectStatus;
+
+  /// The price of the upgrade the web payment was for, if it was one.
+  final String? upgradeTo;
 
   @override
   State<SubscriptionScreen> createState() => _SubscriptionScreenState();
@@ -32,6 +36,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   String _message = '';
   bool _loading = true;
   String? _clientSecret;
+  String _returnPath = 'subscription';
   String? _selectedPriceId;
   bool _choosingUpgrade = false;
 
@@ -42,64 +47,97 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   }
 
   Future<void> _load() async {
+    final upgradeTo = widget.upgradeTo;
     try {
       if (widget.redirectStatus == 'succeeded') {
-        await _awaitActivation();
+        _subscription = await _awaitWebhook(
+          upgradeTo == null
+              ? (subscription) => subscription?.status != 'incomplete'
+              : (subscription) => subscription?.stripePriceId == upgradeTo,
+        );
       } else {
         _subscription = await widget.client.subscription.getSubscription();
-        _plans = await widget.client.subscription.listPlans();
         if (widget.redirectStatus == 'failed') _message = 'Payment failed';
       }
+      _plans = await widget.client.subscription.listPlans();
     } catch (e) {
       _message = 'Failed to load the subscription: $e';
     }
     if (mounted) setState(() => _loading = false);
   }
 
-  // The webhook activates the subscription, usually within seconds.
-  Future<void> _awaitActivation() async {
-    _subscription = await simpleRetry(
+  // The webhook updates the subscription, usually within seconds.
+  Future<Subscription?> _awaitWebhook(
+    bool Function(Subscription? subscription) done,
+  ) {
+    return simpleRetry(
       action: widget.client.subscription.getSubscription,
-      retryWhen: (subscription) => subscription?.status == 'incomplete',
+      retryWhen: (subscription) => !done(subscription),
     );
   }
 
-  Future<void> _subscribe(String priceId) async {
+  Future<void> _subscribe(String priceId) => _pay(
+    () => widget.client.subscription.subscribe(priceId),
+    failure: 'Failed to subscribe',
+    returnPath: 'subscription',
+    done: (subscription) => subscription?.status != 'incomplete',
+  );
+
+  Future<void> _upgrade(String priceId) => _pay(
+    () => widget.client.subscription.upgrade(priceId),
+    failure: 'Failed to upgrade',
+    returnPath: 'subscription?upgrade_to=$priceId',
+    done: (subscription) => subscription?.stripePriceId == priceId,
+  );
+
+  /// Runs [start] and, when it returns a client secret, confirms that payment
+  /// with the payment sheet, or on web the Payment Element, which returns to
+  /// [returnPath]. Then waits until the stored subscription is [done].
+  Future<void> _pay(
+    Future<String?> Function() start, {
+    required String failure,
+    required String returnPath,
+    required bool Function(Subscription? subscription) done,
+  }) async {
     setState(() {
       _loading = true;
       _message = '';
     });
 
     try {
-      final clientSecret = await widget.client.subscription.subscribe(
-        priceId,
-      );
-      if (kIsWeb) {
+      final clientSecret = await start();
+      if (clientSecret != null && kIsWeb) {
         if (mounted) {
           setState(() {
             _clientSecret = clientSecret;
+            _returnPath = returnPath;
             _loading = false;
           });
         }
         return;
       }
-      await Stripe.instance.initPaymentSheet(
-        paymentSheetParameters: SetupPaymentSheetParameters(
-          paymentIntentClientSecret: clientSecret,
-          merchantDisplayName: merchantDisplayName,
-        ),
-      );
-      await Stripe.instance.presentPaymentSheet();
-      await _awaitActivation();
+      if (clientSecret != null) {
+        await Stripe.instance.initPaymentSheet(
+          paymentSheetParameters: SetupPaymentSheetParameters(
+            paymentIntentClientSecret: clientSecret,
+            merchantDisplayName: merchantDisplayName,
+          ),
+        );
+        await Stripe.instance.presentPaymentSheet();
+      }
+      _subscription = await _awaitWebhook(done);
     } on StripeException catch (e) {
       // Closing the payment sheet is not a failure.
-      if (e.error.code != FailureCode.Canceled) {
-        _message = 'Failed to subscribe: $e';
-      }
+      if (e.error.code != FailureCode.Canceled) _message = '$failure: $e';
     } catch (e) {
-      _message = 'Failed to subscribe: $e';
+      _message = '$failure: $e';
     }
-    if (mounted) setState(() => _loading = false);
+    if (mounted) {
+      setState(() {
+        _choosingUpgrade = false;
+        _loading = false;
+      });
+    }
   }
 
   Future<void> _cancel(SubscriptionPlan? plan) async {
@@ -153,29 +191,6 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     if (mounted) setState(() => _loading = false);
   }
 
-  Future<void> _upgrade(String priceId) async {
-    setState(() {
-      _loading = true;
-      _message = '';
-    });
-    try {
-      await widget.client.subscription.upgrade(priceId);
-    } catch (e) {
-      _message = 'Failed to upgrade: $e';
-    }
-    try {
-      _subscription = await widget.client.subscription.getSubscription();
-    } catch (e) {
-      _message = 'Failed to load the subscription: $e';
-    }
-    if (mounted) {
-      setState(() {
-        _choosingUpgrade = false;
-        _loading = false;
-      });
-    }
-  }
-
   // Null for rows stored before the price was, and for a price no longer listed.
   SubscriptionPlan? get _currentPlan => _plans
       .where((plan) => plan.priceId == _subscription?.stripePriceId)
@@ -202,6 +217,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     } else if (clientSecret != null) {
       content = SubscriptionPayment(
         clientSecret: clientSecret,
+        returnPath: _returnPath,
         onError: (error) => setState(() => _message = 'Failed to pay: $error'),
       );
     } else if (subscribed && _choosingUpgrade) {

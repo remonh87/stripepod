@@ -733,7 +733,7 @@ class _SubscriptionEndpoint {
     });
   }
 
-  _ida.Future<void> upgrade(
+  _ida.Future<String?> upgrade(
     _ist.TestSessionBuilder sessionBuilder,
     String priceId,
   ) async {
@@ -756,7 +756,7 @@ class _SubscriptionEndpoint {
                   _localUniqueSession,
                   _localCallContext.arguments,
                 )
-                as _ida.Future<void>);
+                as _ida.Future<String?>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();

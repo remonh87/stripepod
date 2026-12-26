@@ -226,6 +226,16 @@ void main() {
       ('invoice.payment_failed', invoice('sub_1'), 'past_due'),
       ('customer.subscription.updated', {'id': 'sub_1'}, 'unpaid'),
       ('customer.subscription.deleted', {'id': 'sub_1'}, 'canceled'),
+      (
+        'customer.subscription.pending_update_applied',
+        {'id': 'sub_1'},
+        'active',
+      ),
+      (
+        'customer.subscription.pending_update_expired',
+        {'id': 'sub_1'},
+        'active',
+      ),
     ]) {
       test('when $type arrives twice then subscription is synced', () async {
         final subscription = await deliver(

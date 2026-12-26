@@ -11,12 +11,17 @@ class _FakeClient extends Client {
     this.priceId = 'price_1',
     this.cancelFails = false,
     this.upgradeFails = false,
+    this.upgradeSecret,
   }) : super('http://localhost:8080/');
 
   final String status;
   String? priceId;
   final bool cancelFails;
   final bool upgradeFails;
+
+  /// Returned by upgrade as when the bank asks for 3-D Secure.
+  final String? upgradeSecret;
+  Object? paymentSheetArguments;
   Object? subscribedPriceId;
   Object? upgradedPriceId;
   int cancelCalls = 0;
@@ -32,7 +37,7 @@ class _FakeClient extends Client {
     if (method == 'upgrade') {
       upgradedPriceId = args['priceId'];
       if (upgradeFails) throw Exception('Payment failed');
-      priceId = args['priceId'] as String;
+      if (upgradeSecret == null) priceId = args['priceId'] as String;
     }
     if (method == 'cancel') {
       cancelCalls++;
@@ -40,7 +45,7 @@ class _FakeClient extends Client {
     }
     return switch (method) {
           'subscribe' => 'pi_1_secret_2',
-          'upgrade' => null,
+          'upgrade' => upgradeSecret,
           'listPlans' => [
             SubscriptionPlan(
               priceId: 'price_1',
@@ -278,5 +283,65 @@ void main() {
     expect(find.textContaining('Failed to upgrade'), findsOneWidget);
     expect(find.text('Monthly'), findsOneWidget);
     expect(find.text('Want more? Go Pro'), findsOneWidget);
+  });
+
+  // On success the webhook stores the new price, as Stripe's would.
+  void mockPaymentSheet(
+    WidgetTester tester,
+    _FakeClient client, {
+    required bool confirmed,
+  }) {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('flutter.stripe/payments', JSONMethodCodec()),
+      (call) async {
+        if (call.method == 'initPaymentSheet') {
+          client.paymentSheetArguments = call.arguments;
+        }
+        if (call.method != 'presentPaymentSheet') return <String, dynamic>{};
+        if (!confirmed) {
+          return {
+            'error': {'code': 'Canceled'},
+          };
+        }
+        client.priceId = 'price_2';
+        return <String, dynamic>{};
+      },
+    );
+    Stripe.publishableKey = 'pk_test_mock';
+    // Stripe keeps the settings future of an earlier test, which never
+    // completes in this one.
+    Stripe.instance.markNeedsSettings();
+  }
+
+  testWidgets('closing the 3-D Secure payment keeps the plan, no error', (
+    tester,
+  ) async {
+    final client = _FakeClient(upgradeSecret: 'pi_up_secret_1');
+    mockPaymentSheet(tester, client, confirmed: false);
+    await openUpgradePicker(tester, client);
+
+    await tester.tap(find.text('Upgrade to Pro'));
+    await tester.pumpAndSettle();
+
+    expect(
+      client.paymentSheetArguments.toString(),
+      contains('pi_up_secret_1'),
+    );
+    expect(find.textContaining('Failed'), findsNothing);
+    expect(find.text('Monthly'), findsOneWidget);
+  });
+
+  testWidgets('after the 3-D Secure payment shows the new plan', (
+    tester,
+  ) async {
+    final client = _FakeClient(upgradeSecret: 'pi_up_secret_1');
+    mockPaymentSheet(tester, client, confirmed: true);
+    await openUpgradePicker(tester, client);
+
+    await tester.tap(find.text('Upgrade to Pro'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pro'), findsOneWidget);
+    expect(find.text('Tier 2 of 4'), findsOneWidget);
   });
 }

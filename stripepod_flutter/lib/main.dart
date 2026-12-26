@@ -80,6 +80,7 @@ void main() async {
             builder: (context, state) => SubscriptionScreen(
               client: client,
               redirectStatus: state.uri.queryParameters['redirect_status'],
+              upgradeTo: state.uri.queryParameters['upgrade_to'],
             ),
           ),
           GoRoute(

@@ -114,7 +114,11 @@ class SubscriptionEndpoint extends Endpoint {
   /// Moves the signed-in user's active subscription to the more expensive
   /// [priceId] with the same billing interval and currency. The prorated
   /// difference is charged at once; the plan only changes once it is paid.
-  Future<void> upgrade(Session session, String priceId) async {
+  ///
+  /// Returns null when it was paid, or the client secret of the payment when
+  /// the bank asks for 3-D Secure. The app confirms it, and the webhook then
+  /// stores the new price.
+  Future<String?> upgrade(Session session, String priceId) async {
     final stripeApiClient = _stripeApiClient ?? session.stripeApiClient;
     final subscription = await getSubscription(session);
     if (subscription == null ||
@@ -156,9 +160,17 @@ class SubscriptionEndpoint extends Endpoint {
         stripePriceId: json['items']['data'][0]['price']['id'] as String,
       ),
     );
-    if (json['pending_update'] != null) {
-      throw ApiException(402, 'Payment failed');
+    if (json['pending_update'] == null) return null;
+
+    final invoice = jsonDecode(
+      (await stripeApiClient.getInvoice(json['latest_invoice'] as String)).body,
+    );
+    final paymentIntent =
+        invoice['payments']['data'][0]['payment']['payment_intent'];
+    if (paymentIntent['status'] == 'requires_action') {
+      return invoice['confirmation_secret']['client_secret'] as String;
     }
+    throw ApiException(402, 'Payment failed');
   }
 
   /// The signed-in user's latest subscription, or null without one.

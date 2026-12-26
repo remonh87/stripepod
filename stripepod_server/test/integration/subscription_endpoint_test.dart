@@ -16,7 +16,9 @@ void main() {
     final userId = const Uuid().v7obj();
     final requestedPaths = <String>[];
     Map<String, String>? upgradeRequest;
-    var upgradePaymentFails = false;
+    // The status of the upgrade's payment, or null when it is paid at once.
+    String? upgradePaymentStatus;
+    Map<String, List<String>>? invoiceQuery;
 
     late TestSessionBuilder userSession;
 
@@ -77,18 +79,34 @@ void main() {
                         {
                           'id': 'si_1',
                           'price': {
-                            'id': upgradePaymentFails
+                            'id': upgradePaymentStatus != null
                                 ? 'price_test'
                                 : request.bodyFields['items[0][price]'],
                           },
                         },
                       ],
                     },
-                    'pending_update': upgradePaymentFails
+                    'latest_invoice': 'in_upgrade',
+                    'pending_update': upgradePaymentStatus != null
                         ? {'expires_at': 1800000000}
                         : null,
                   };
                 }(),
+              '/v1/invoices/in_upgrade' => () {
+                invoiceQuery = request.url.queryParametersAll;
+                return {
+                  'confirmation_secret': {'client_secret': 'pi_up_secret_1'},
+                  'payments': {
+                    'data': [
+                      {
+                        'payment': {
+                          'payment_intent': {'status': upgradePaymentStatus},
+                        },
+                      },
+                    ],
+                  },
+                };
+              }(),
               '/v1/subscriptions/sub_old' => {
                 'id': 'sub_old',
                 'cancel_at_period_end':
@@ -134,7 +152,8 @@ void main() {
     setUp(() {
       requestedPaths.clear();
       upgradeRequest = null;
-      upgradePaymentFails = false;
+      upgradePaymentStatus = null;
+      invoiceQuery = null;
       userSession = sessionBuilder.copyWith(
         authentication: AuthenticationOverride.authenticationInfo(
           userId.uuid,
@@ -250,9 +269,10 @@ void main() {
     test('when upgrading then the price changes and is stored', () async {
       await insert(userId, 'active', priceId: 'price_test');
 
-      await endpoint.upgrade(userSession.build(), 'price_pro');
+      final secret = await endpoint.upgrade(userSession.build(), 'price_pro');
 
       final stored = await endpoint.getSubscription(userSession.build());
+      expect(secret, isNull);
       expect(stored!.stripePriceId, 'price_pro');
       expect(upgradeRequest, {
         'items[0][id]': 'si_1',
@@ -264,7 +284,7 @@ void main() {
 
     test('when the upgrade payment fails then the price is kept', () async {
       await insert(userId, 'active', priceId: 'price_test');
-      upgradePaymentFails = true;
+      upgradePaymentStatus = 'requires_payment_method';
 
       await expectLater(
         endpoint.upgrade(userSession.build(), 'price_pro'),
@@ -274,6 +294,26 @@ void main() {
       final stored = await endpoint.getSubscription(userSession.build());
       expect(stored!.stripePriceId, 'price_test');
     });
+
+    test(
+      'when the upgrade payment needs 3-D Secure then returns its secret',
+      () async {
+        await insert(userId, 'active', priceId: 'price_test');
+        upgradePaymentStatus = 'requires_action';
+
+        final secret = await endpoint.upgrade(userSession.build(), 'price_pro');
+
+        final stored = await endpoint.getSubscription(userSession.build());
+        expect(secret, 'pi_up_secret_1');
+        expect(stored!.stripePriceId, 'price_test');
+        expect(invoiceQuery, {
+          'expand[]': [
+            'confirmation_secret',
+            'payments.data.payment.payment_intent',
+          ],
+        });
+      },
+    );
 
     final notAnUpgrade = ApiException(400, 'Not an upgrade');
     final notUpgradable = ApiException(409, 'No subscription to upgrade');
