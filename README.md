@@ -35,110 +35,55 @@ After sign-in the app opens on a menu with two flows: **One-time payment** and *
 4. **Stripe**: Charges the card and fires a webhook to Serverpod
 5. **Server**: Validates the webhook signature, fetches the PaymentIntent from Stripe, and updates the database record to `succeeded`
 
-Subscriptions follow the same pattern: the server creates the subscription in Stripe, the app confirms the first invoice's payment, and webhooks keep the stored status in sync. See [Subscriptions](#8-subscriptions).
+Subscriptions follow the same pattern: the server creates the subscription in Stripe, the app confirms the first invoice's payment, and webhooks keep the stored status in sync. See [Subscriptions](#-subscriptions).
 
 ## 🛠 Prerequisites
 
 - **Flutter SDK** (Latest Stable)
-- **Serverpod** (Version 4.1+) see [serverpod docs](https://docs.serverpod.dev/next/)
+- **Serverpod CLI** (Version 4.1+) see the [Serverpod installation guide](https://docs.serverpod.dev/installation)
 - **Stripe Account & Stripe CLI** (For local webhook testing) [See stripe docs](https://stripe.com/docs/stripe-cli)
 
 Docker is not needed for local development: Serverpod starts an embedded Postgres from `stripepod_server/.serverpod/` and downloads its binaries the first time.
 
 ## 🚀 Quick Start (Integration in < 10 Mins)
 
-### 1. Server configuration
+This is the short version. The [setup guide](https://docs.page/remonh87/stripepod/setup) explains every step and every value.
 
-All commands start from the repository root. Duplicate the password template and fill in your secrets.
+All commands start from the repository root.
 
-```bash
-cp stripepod_server/config/passwords.yaml.example stripepod_server/config/passwords.yaml
-```
+1. **Server secrets.** Copy the template and replace every placeholder in the `development` section. The Stripe Secret Key (`sk_test_...`) comes from the Stripe Dashboard; the webhook secret comes in step 3.
 
-**Edit `passwords.yaml`**: Replace every placeholder. The Stripe Secret Key (`sk_test_...`) comes from the Stripe Dashboard; the webhook secret comes in step 3.
+   ```bash
+   cp stripepod_server/config/passwords.yaml.example stripepod_server/config/passwords.yaml
+   ```
 
-#### Authentication secrets
+2. **App key.** Copy the environment file and add your Stripe **publishable** key (`pk_test_...`).
 
-Serverpod's auth module needs three secrets in `passwords.yaml`, one set for each run mode (`development`, `test`, `staging`, `production`):
+   ```bash
+   cp stripepod_flutter/lib/src/env.example.dart stripepod_flutter/lib/src/env.dart
+   ```
 
-| Key | What it does |
-| --- | --- |
-| `jwtHmacSha512PrivateKey` | Signs the access tokens (JWTs) the server gives out after sign-in. |
-| `jwtRefreshTokenHashPepper` | A secret mixed into refresh tokens before they are hashed and stored. At least 10 characters; 32 bytes or more is recommended. |
-| `emailSecretHashPepper` | A secret mixed into passwords and verification codes before they are hashed and stored. |
+3. **Webhooks.** Forward Stripe's webhooks to your machine and leave this running. Copy the signing secret (`whsec_...`) it prints into `passwords.yaml`.
 
-A *pepper* is like a salt, but it lives in your config instead of the database. If the database leaks, the attacker still can't brute-force the stored hashes without it.
+   ```bash
+   stripe login
+   stripe listen --all-snapshot --forward-to http://localhost:8082/webhook
+   ```
 
-Generate a value for each key (run the command once per key, and once per run mode):
+4. **Start.** In a second terminal, start the server and the app. This also starts the embedded Postgres and applies the database migrations.
 
-```bash
-openssl rand -base64 64 | tr -d '\n'
-```
+   ```bash
+   cd stripepod_server
+   serverpod start
+   ```
 
-The `tr` removes the line break that `openssl` inserts halfway through, so you can paste the output as one value between the quotes.
+   To run the app yourself, for example on a simulator or a phone, use `serverpod start --no-flutter` and then `flutter run` in `stripepod_flutter`.
 
-> **Keep them stable.** Changing `jwtHmacSha512PrivateKey` or `jwtRefreshTokenHashPepper` signs everyone out. Changing `emailSecretHashPepper` makes every stored password stop working. Use different values in each environment and never reuse your local ones in production.
-
-In production you can pass the secrets as environment variables instead of using the file, for example `SERVERPOD_PASSWORD_jwtHmacSha512PrivateKey`. See Serverpod's [authentication setup guide](https://docs.serverpod.dev/concepts/authentication/setup), the [JWT token manager docs](https://docs.serverpod.dev/concepts/authentication/token-managers/jwt-token-manager) (including how to rotate the signing key without signing everyone out), and the [email provider setup](https://docs.serverpod.dev/concepts/authentication/providers/email/setup).
-
-### 2. App configuration
-
-Copy the app's environment file and add your Stripe **publishable** key (`pk_test_...`).
-
-```bash
-cp stripepod_flutter/lib/src/env.example.dart stripepod_flutter/lib/src/env.dart
-```
-
-`env.dart` is ignored by git.
-
-### 3. Stripe CLI (Crucial)
-
-To receive webhooks locally, you must tunnel them to your localhost.
-
-**Login**: 
-```bash
-stripe login
-```
-
-**Start listening** and forward to your Serverpod endpoint:
-
-```bash
-stripe listen --all-snapshot --forward-to http://localhost:8082/webhook
-```
-
-Copy the **Signing Secret** (`whsec_...`) output by the CLI and add it to your `passwords.yaml` or environment config.
-
-### 4. Run the Server
-
-Apply the database migrations (creates the `payments` and `subscriptions` tables and the authentication tables) and start the server. This also starts the embedded Postgres.
-
-```bash
-cd stripepod_server
-dart bin/main.dart --apply-migrations
-```
-
-### 5. Run the App
-
-In a second terminal, launch the Flutter client.
-
-```bash
-cd stripepod_flutter
-flutter run
-```
-
-### 6. Create an Account
-
-The app opens on the sign-in screen. Register with an email and password. No email is sent yet: in development the verification code is printed in the server log, for example:
-
-```
-Registration code for you@example.com: abcd1234
-```
-
-Password reset codes are printed the same way. In staging and production the codes are **not** logged; plug in a real email sender in `stripepod_server/lib/src/auth/verification_code_sender.dart` before you deploy.
+5. **Create an account.** Register with an email and password. No email is sent in development: the verification code is printed in the server log. In staging and production the codes are **not** logged; plug in a real email sender in `stripepod_server/lib/src/auth/verification_code_sender.dart` before you deploy.
 
 > **Upgrading an existing database?** The `userId` column on `payments` is nullable so the migration keeps your existing rows. Payments created before this change have no owner and cannot be read through `getPaymentById`.
 
-### 7. Wallets (Apple Pay and Google Pay)
+## 💳 Wallets (Apple Pay and Google Pay)
 
 The native payment sheet offers Google Pay and Apple Pay next to cards. The server only creates the PaymentIntent, which carries the amount and currency. The wallet settings live in the app, as in Stripe's own guides: edit the constants in `stripepod_flutter/lib/src/wallet_config.dart`. Every value is optional.
 
@@ -160,7 +105,7 @@ The native payment sheet offers Google Pay and Apple Pay next to cards. The serv
 
 > **Going to production?** Set `livemode` to `true` in `wallet_config.dart` and [request production access from Google](https://developers.google.com/pay/api/android/guides/test-and-deploy/request-prod-access). If you leave it on `false`, Google Pay keeps using its test environment and cannot take real payments.
 
-### 8. Subscriptions
+## 🔁 Subscriptions
 
 The **Subscription** card on the menu opens the plans: every active recurring price in your Stripe account, following [Stripe's subscription guide](https://docs.stripe.com/billing/subscriptions/build-subscriptions). Prices without a fixed amount, such as tiered ones, are not listed.
 
@@ -187,7 +132,7 @@ A user can have one active or past-due subscription at a time. The server keeps 
 
 > Webhook events must use API version `2025-03-31.basil` or later. Older versions put the subscription id elsewhere in the invoice, and the event is ignored. With the CLI, add `--latest` to `stripe listen` if your account's default version is older.
 
-### 9. Tests and test data
+## 🧪 Tests and test data
 
 ```bash
 (cd stripepod_server && dart test)     # integration tests; Stripe is mocked
