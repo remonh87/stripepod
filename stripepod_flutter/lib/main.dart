@@ -80,6 +80,7 @@ void main() async {
             builder: (context, state) => SubscriptionScreen(
               client: client,
               redirectStatus: state.uri.queryParameters['redirect_status'],
+              upgradeTo: state.uri.queryParameters['upgrade_to'],
             ),
           ),
           GoRoute(
@@ -108,6 +109,7 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp.router(
       title: 'StripePod',
+      debugShowCheckedModeBanner: false,
       theme: ThemeData(primarySwatch: Colors.indigo),
       routerConfig: router,
     );

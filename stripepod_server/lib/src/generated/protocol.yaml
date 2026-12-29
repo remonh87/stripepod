@@ -17,4 +17,7 @@ product:
 subscription:
   - listPlans:
   - subscribe:
+  - cancel:
+  - upgrade:
+  - getCardLast4:
   - getSubscription:

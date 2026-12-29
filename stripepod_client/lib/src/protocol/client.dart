@@ -311,6 +311,37 @@ class EndpointSubscription extends _isc.EndpointRef {
         {'priceId': priceId},
       );
 
+  /// Cancels the signed-in user's subscription at the end of its period and
+  /// returns it as stored.
+  _ida.Future<_iymgrjvn.Subscription> cancel() =>
+      caller.callServerEndpoint<_iymgrjvn.Subscription>(
+        'subscription',
+        'cancel',
+        {},
+      );
+
+  /// Moves the signed-in user's active subscription to the more expensive
+  /// [priceId] with the same billing interval and currency. The prorated
+  /// difference is charged at once; the plan only changes once it is paid.
+  ///
+  /// Returns null when it was paid, or the client secret of the payment when
+  /// the bank asks for 3-D Secure. The app confirms it, and the webhook then
+  /// stores the new price.
+  _ida.Future<String?> upgrade(String priceId) =>
+      caller.callServerEndpoint<String?>(
+        'subscription',
+        'upgrade',
+        {'priceId': priceId},
+      );
+
+  /// The last four digits of the card the signed-in user's subscription is
+  /// charged to, or null when it has no card yet, or is paid another way.
+  _ida.Future<String?> getCardLast4() => caller.callServerEndpoint<String?>(
+    'subscription',
+    'getCardLast4',
+    {},
+  );
+
   /// The signed-in user's latest subscription, or null without one.
   _ida.Future<_iymgrjvn.Subscription?> getSubscription() =>
       caller.callServerEndpoint<_iymgrjvn.Subscription?>(

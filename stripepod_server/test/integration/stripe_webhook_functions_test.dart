@@ -200,9 +200,13 @@ void main() {
               (request) async => http.Response(
                 jsonEncode({
                   'status': stripeStatus,
+                  'cancel_at_period_end': true,
                   'items': {
                     'data': [
-                      {'current_period_end': 1800000000},
+                      {
+                        'current_period_end': 1800000000,
+                        'price': {'id': 'price_pro'},
+                      },
                     ],
                   },
                 }),
@@ -222,6 +226,16 @@ void main() {
       ('invoice.payment_failed', invoice('sub_1'), 'past_due'),
       ('customer.subscription.updated', {'id': 'sub_1'}, 'unpaid'),
       ('customer.subscription.deleted', {'id': 'sub_1'}, 'canceled'),
+      (
+        'customer.subscription.pending_update_applied',
+        {'id': 'sub_1'},
+        'active',
+      ),
+      (
+        'customer.subscription.pending_update_expired',
+        {'id': 'sub_1'},
+        'active',
+      ),
     ]) {
       test('when $type arrives twice then subscription is synced', () async {
         final subscription = await deliver(
@@ -232,6 +246,8 @@ void main() {
         );
 
         expect(subscription.status, stripeStatus);
+        expect(subscription.stripePriceId, 'price_pro');
+        expect(subscription.cancelAtPeriodEnd, isTrue);
         expect(
           subscription.currentPeriodEnd,
           DateTime.utc(2027, 1, 15, 8),

@@ -6,11 +6,15 @@ import 'package:stripepod_flutter/src/ui/platforms/scrollable_payment_element.da
 class SubscriptionPayment extends StatelessWidget {
   const SubscriptionPayment({
     required this.clientSecret,
+    required this.returnPath,
     required this.onError,
     super.key,
   });
 
   final String clientSecret;
+
+  /// Where Stripe sends the browser after the payment, relative to the app.
+  final String returnPath;
   final void Function(Object error) onError;
 
   Future<void> _confirm() async {
@@ -18,7 +22,7 @@ class SubscriptionPayment extends StatelessWidget {
       await WebStripe.instance.confirmPaymentElement(
         ConfirmPaymentElementOptions(
           confirmParams: ConfirmPaymentParams(
-            return_url: Uri.base.resolve('subscription').toString(),
+            return_url: Uri.base.resolve(returnPath).toString(),
           ),
         ),
       );

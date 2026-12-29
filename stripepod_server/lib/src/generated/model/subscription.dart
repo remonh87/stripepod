@@ -21,9 +21,11 @@ abstract class Subscription
     required this.stripeCustomerId,
     required this.stripeSubscriptionId,
     required this.status,
+    this.stripePriceId,
+    bool? cancelAtPeriodEnd,
     this.currentPeriodEnd,
     required this.createdAt,
-  });
+  }) : cancelAtPeriodEnd = cancelAtPeriodEnd ?? false;
 
   factory Subscription({
     int? id,
@@ -31,6 +33,8 @@ abstract class Subscription
     required String stripeCustomerId,
     required String stripeSubscriptionId,
     required String status,
+    String? stripePriceId,
+    bool? cancelAtPeriodEnd,
     DateTime? currentPeriodEnd,
     required DateTime createdAt,
   }) = _SubscriptionImpl;
@@ -42,6 +46,12 @@ abstract class Subscription
       stripeCustomerId: jsonSerialization['stripeCustomerId'] as String,
       stripeSubscriptionId: jsonSerialization['stripeSubscriptionId'] as String,
       status: jsonSerialization['status'] as String,
+      stripePriceId: jsonSerialization['stripePriceId'] as String?,
+      cancelAtPeriodEnd: jsonSerialization['cancelAtPeriodEnd'] == null
+          ? null
+          : _is.BoolJsonExtension.fromJson(
+              jsonSerialization['cancelAtPeriodEnd'],
+            ),
       currentPeriodEnd: jsonSerialization['currentPeriodEnd'] == null
           ? null
           : _is.DateTimeJsonExtension.fromJson(
@@ -68,6 +78,10 @@ abstract class Subscription
 
   String status;
 
+  String? stripePriceId;
+
+  bool cancelAtPeriodEnd;
+
   DateTime? currentPeriodEnd;
 
   DateTime createdAt;
@@ -84,6 +98,8 @@ abstract class Subscription
     String? stripeCustomerId,
     String? stripeSubscriptionId,
     String? status,
+    String? stripePriceId,
+    bool? cancelAtPeriodEnd,
     DateTime? currentPeriodEnd = const _is.$UndefinedDateTime(),
     DateTime? createdAt,
   });
@@ -96,6 +112,8 @@ abstract class Subscription
       'stripeCustomerId': stripeCustomerId,
       'stripeSubscriptionId': stripeSubscriptionId,
       'status': status,
+      if (stripePriceId != null) 'stripePriceId': stripePriceId,
+      'cancelAtPeriodEnd': cancelAtPeriodEnd,
       if (currentPeriodEnd != null)
         'currentPeriodEnd': currentPeriodEnd?.toJson(),
       'createdAt': createdAt.toJson(),
@@ -111,6 +129,8 @@ abstract class Subscription
       'stripeCustomerId': stripeCustomerId,
       'stripeSubscriptionId': stripeSubscriptionId,
       'status': status,
+      if (stripePriceId != null) 'stripePriceId': stripePriceId,
+      'cancelAtPeriodEnd': cancelAtPeriodEnd,
       if (currentPeriodEnd != null)
         'currentPeriodEnd': currentPeriodEnd?.toJson(),
       'createdAt': createdAt.toJson(),
@@ -154,6 +174,8 @@ class _SubscriptionImpl extends Subscription {
     required String stripeCustomerId,
     required String stripeSubscriptionId,
     required String status,
+    String? stripePriceId,
+    bool? cancelAtPeriodEnd,
     DateTime? currentPeriodEnd,
     required DateTime createdAt,
   }) : super._(
@@ -162,6 +184,8 @@ class _SubscriptionImpl extends Subscription {
          stripeCustomerId: stripeCustomerId,
          stripeSubscriptionId: stripeSubscriptionId,
          status: status,
+         stripePriceId: stripePriceId,
+         cancelAtPeriodEnd: cancelAtPeriodEnd,
          currentPeriodEnd: currentPeriodEnd,
          createdAt: createdAt,
        );
@@ -176,6 +200,8 @@ class _SubscriptionImpl extends Subscription {
     String? stripeCustomerId,
     String? stripeSubscriptionId,
     String? status,
+    Object? stripePriceId = _Undefined,
+    bool? cancelAtPeriodEnd,
     DateTime? currentPeriodEnd = const _is.$UndefinedDateTime(),
     DateTime? createdAt,
   }) {
@@ -185,6 +211,10 @@ class _SubscriptionImpl extends Subscription {
       stripeCustomerId: stripeCustomerId ?? this.stripeCustomerId,
       stripeSubscriptionId: stripeSubscriptionId ?? this.stripeSubscriptionId,
       status: status ?? this.status,
+      stripePriceId: stripePriceId is String?
+          ? stripePriceId
+          : this.stripePriceId,
+      cancelAtPeriodEnd: cancelAtPeriodEnd ?? this.cancelAtPeriodEnd,
       currentPeriodEnd: currentPeriodEnd is _is.UndefinedSentinel
           ? this.currentPeriodEnd
           : currentPeriodEnd,
@@ -216,6 +246,17 @@ class SubscriptionUpdateTable extends _is.UpdateTable<SubscriptionTable> {
 
   _is.ColumnValue<String, String> status(String value) => _is.ColumnValue(
     table.status,
+    value,
+  );
+
+  _is.ColumnValue<String, String> stripePriceId(String? value) =>
+      _is.ColumnValue(
+        table.stripePriceId,
+        value,
+      );
+
+  _is.ColumnValue<bool, bool> cancelAtPeriodEnd(bool value) => _is.ColumnValue(
+    table.cancelAtPeriodEnd,
     value,
   );
 
@@ -251,6 +292,15 @@ class SubscriptionTable extends _is.Table<int?> {
       'status',
       this,
     );
+    stripePriceId = _is.ColumnString(
+      'stripePriceId',
+      this,
+    );
+    cancelAtPeriodEnd = _is.ColumnBool(
+      'cancelAtPeriodEnd',
+      this,
+      hasDefault: true,
+    );
     currentPeriodEnd = _is.ColumnDateTime(
       'currentPeriodEnd',
       this,
@@ -271,6 +321,10 @@ class SubscriptionTable extends _is.Table<int?> {
 
   late final _is.ColumnString status;
 
+  late final _is.ColumnString stripePriceId;
+
+  late final _is.ColumnBool cancelAtPeriodEnd;
+
   late final _is.ColumnDateTime currentPeriodEnd;
 
   late final _is.ColumnDateTime createdAt;
@@ -282,6 +336,8 @@ class SubscriptionTable extends _is.Table<int?> {
     stripeCustomerId,
     stripeSubscriptionId,
     status,
+    stripePriceId,
+    cancelAtPeriodEnd,
     currentPeriodEnd,
     createdAt,
   ];
