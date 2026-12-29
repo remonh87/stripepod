@@ -12,6 +12,8 @@ class _FakeClient extends Client {
     this.cancelFails = false,
     this.upgradeFails = false,
     this.upgradeSecret,
+    this.cardLast4,
+    this.cardFails = false,
   }) : super('http://localhost:8080/');
 
   final String status;
@@ -21,6 +23,8 @@ class _FakeClient extends Client {
 
   /// Returned by upgrade as when the bank asks for 3-D Secure.
   final String? upgradeSecret;
+  final String? cardLast4;
+  final bool cardFails;
   Object? paymentSheetArguments;
   Object? subscribedPriceId;
   Object? upgradedPriceId;
@@ -39,6 +43,9 @@ class _FakeClient extends Client {
       if (upgradeFails) throw Exception('Payment failed');
       if (upgradeSecret == null) priceId = args['priceId'] as String;
     }
+    if (method == 'getCardLast4' && cardFails) {
+      throw Exception('Stripe is down');
+    }
     if (method == 'cancel') {
       cancelCalls++;
       if (cancelFails) throw Exception('Stripe is down');
@@ -46,6 +53,7 @@ class _FakeClient extends Client {
     return switch (method) {
           'subscribe' => 'pi_1_secret_2',
           'upgrade' => upgradeSecret,
+          'getCardLast4' => cardLast4,
           'listPlans' => [
             SubscriptionPlan(
               priceId: 'price_1',
@@ -243,6 +251,30 @@ void main() {
     expect(find.text('Yearly'), findsNothing);
     expect(find.text('Euro'), findsNothing);
     expect(find.text('You pay the prorated difference today.'), findsOneWidget);
+  });
+
+  testWidgets('the upgrade picker shows the card that is charged', (
+    tester,
+  ) async {
+    await openUpgradePicker(tester, _FakeClient(cardLast4: '4242'));
+
+    expect(
+      find.text('We charge the prorated difference to card •••• 4242 today.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('without the card the upgrade picker still upgrades', (
+    tester,
+  ) async {
+    final client = _FakeClient(cardFails: true);
+    await openUpgradePicker(tester, client);
+
+    expect(find.text('You pay the prorated difference today.'), findsOneWidget);
+    await tester.tap(find.text('Upgrade to Pro'));
+    await tester.pumpAndSettle();
+    expect(client.upgradedPriceId, 'price_2');
+    expect(find.textContaining('Failed'), findsNothing);
   });
 
   testWidgets('the highest tier offers no upgrade', (tester) async {

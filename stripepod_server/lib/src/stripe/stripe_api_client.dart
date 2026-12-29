@@ -98,6 +98,20 @@ class StripeApiClient {
     );
   }
 
+  Future<http.Response> getSubscriptionPaymentMethod(String subscriptionId) {
+    return _executeRequest(
+      () => _httpClient.get(
+        Uri.parse('$_apiUrl/v1/subscriptions/$subscriptionId').replace(
+          queryParameters: {'expand[]': 'default_payment_method'},
+        ),
+        headers: {
+          'Authorization': 'Bearer $_stripeServerKey',
+          'Stripe-Version': _subscriptionApiVersion,
+        },
+      ),
+    );
+  }
+
   Future<http.Response> cancelSubscriptionAtPeriodEnd(String subscriptionId) {
     return _executeRequest(
       () => _httpClient.post(

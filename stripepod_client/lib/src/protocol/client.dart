@@ -334,6 +334,14 @@ class EndpointSubscription extends _isc.EndpointRef {
         {'priceId': priceId},
       );
 
+  /// The last four digits of the card the signed-in user's subscription is
+  /// charged to, or null when it has no card yet, or is paid another way.
+  _ida.Future<String?> getCardLast4() => caller.callServerEndpoint<String?>(
+    'subscription',
+    'getCardLast4',
+    {},
+  );
+
   /// The signed-in user's latest subscription, or null without one.
   _ida.Future<_iymgrjvn.Subscription?> getSubscription() =>
       caller.callServerEndpoint<_iymgrjvn.Subscription?>(

@@ -19,4 +19,5 @@ subscription:
   - subscribe:
   - cancel:
   - upgrade:
+  - getCardLast4:
   - getSubscription:

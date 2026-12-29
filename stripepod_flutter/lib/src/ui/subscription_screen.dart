@@ -39,6 +39,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   String _returnPath = 'subscription';
   String? _selectedPriceId;
   bool _choosingUpgrade = false;
+  String? _cardLast4;
 
   @override
   void initState() {
@@ -140,6 +141,15 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     }
   }
 
+  Future<void> _loadCard() async {
+    try {
+      final last4 = await widget.client.subscription.getCardLast4();
+      if (mounted) setState(() => _cardLast4 = last4);
+    } catch (_) {
+      // Only the card is left out; the upgrade itself still works.
+    }
+  }
+
   Future<void> _cancel(SubscriptionPlan? plan) async {
     final periodEnd = _subscription?.currentPeriodEnd?.toLocal();
     final confirmed = MediaQuery.sizeOf(context).width >= 600
@@ -227,7 +237,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         subtitle: 'Your new plan starts right away.',
         action: 'Upgrade to',
         onConfirm: _upgrade,
-        footnote: 'You pay the prorated difference today.',
+        footnote: _ChargeNote(last4: _cardLast4),
       );
     } else if (subscribed) {
       content = ListView(children: [_overview(_subscription!)]);
@@ -433,10 +443,13 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
             _UpgradeCard(
               plan: plan,
               upgrade: upgrade,
-              onPressed: () => setState(() {
-                _selectedPriceId = upgrade.priceId;
-                _choosingUpgrade = true;
-              }),
+              onPressed: () {
+                setState(() {
+                  _selectedPriceId = upgrade.priceId;
+                  _choosingUpgrade = true;
+                });
+                _loadCard();
+              },
             )
           else
             const _HighestTierCard(),
@@ -506,7 +519,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     required String subtitle,
     required String action,
     required void Function(String priceId) onConfirm,
-    String? footnote,
+    Widget? footnote,
   }) {
     final plans = _sortedPlans;
     final selected = offered
@@ -559,14 +572,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
             label: '$action ${selectedPlan.name}',
             onPressed: () => onConfirm(selectedPlan.priceId),
           ),
-          if (footnote != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              footnote,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 13, color: mutedColor),
-            ),
-          ],
+          if (footnote != null) ...[const SizedBox(height: 8), footnote],
         ],
       ],
     );
@@ -846,6 +852,36 @@ class _CancelFact extends StatelessWidget {
 }
 
 const _dangerColor = Color(0xFFB42318);
+
+class _ChargeNote extends StatelessWidget {
+  const _ChargeNote({required this.last4});
+
+  /// Null until loaded, and when the subscription has no card.
+  final String? last4;
+
+  @override
+  Widget build(BuildContext context) {
+    final last4 = this.last4;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (last4 != null) ...[
+          const Icon(Icons.credit_card, size: 18, color: mutedColor),
+          const SizedBox(width: 6),
+        ],
+        Flexible(
+          child: Text(
+            last4 == null
+                ? 'You pay the prorated difference today.'
+                : 'We charge the prorated difference to card •••• $last4 today.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 13, color: mutedColor),
+          ),
+        ),
+      ],
+    );
+  }
+}
 
 class _UpgradeCard extends StatelessWidget {
   const _UpgradeCard({

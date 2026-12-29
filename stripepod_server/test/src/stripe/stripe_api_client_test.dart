@@ -190,6 +190,25 @@ void main() {
     expect(sent.headers['Authorization'], 'Bearer sk_test_123456789');
   });
 
+  test('getSubscriptionPaymentMethod expands the payment method', () async {
+    late http.Request sent;
+    final client = StripeApiClient(
+      apiUrl: 'https://api.stripe.com',
+      stripeServerKey: 'sk_test_123456789',
+      httpClient: MockClient((request) async {
+        sent = request;
+        return http.Response('{}', 200, request: request);
+      }),
+    );
+
+    await client.getSubscriptionPaymentMethod('sub_1');
+
+    expect(sent.method, 'GET');
+    expect(sent.url.path, '/v1/subscriptions/sub_1');
+    expect(sent.url.queryParameters, {'expand[]': 'default_payment_method'});
+    expect(sent.headers['Stripe-Version'], '2025-06-30.basil');
+  });
+
   group('StripeSessionExtension', () {
     test('returns StripeApiClient when stripe key is present', () {
       // Arrange

@@ -173,6 +173,22 @@ class SubscriptionEndpoint extends Endpoint {
     throw ApiException(402, 'Payment failed');
   }
 
+  /// The last four digits of the card the signed-in user's subscription is
+  /// charged to, or null when it has no card yet, or is paid another way.
+  Future<String?> getCardLast4(Session session) async {
+    final stripeApiClient = _stripeApiClient ?? session.stripeApiClient;
+    final subscription = await getSubscription(session);
+    if (subscription == null) return null;
+
+    final response = await stripeApiClient.getSubscriptionPaymentMethod(
+      subscription.stripeSubscriptionId,
+    );
+    return jsonDecode(
+          response.body,
+        )['default_payment_method']?['card']?['last4']
+        as String?;
+  }
+
   /// The signed-in user's latest subscription, or null without one.
   Future<Subscription?> getSubscription(Session session) {
     return Subscription.db.findFirstRow(

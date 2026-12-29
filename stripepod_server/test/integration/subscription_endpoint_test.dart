@@ -59,6 +59,9 @@ void main() {
               '/v1/customers' => {'id': 'cus_new'},
               '/v1/subscriptions/sub_old' when request.method == 'GET' => {
                 'id': 'sub_old',
+                'default_payment_method': {
+                  'card': {'last4': '4242'},
+                },
                 'items': {
                   'data': [
                     {
@@ -347,6 +350,22 @@ void main() {
         expect(upgradeRequest, isNull);
       });
     }
+
+    test('when getting the card then returns its last four digits', () async {
+      await insert(userId, 'active');
+
+      final last4 = await endpoint.getCardLast4(userSession.build());
+
+      expect(last4, '4242');
+      expect(requestedPaths, ['/v1/subscriptions/sub_old']);
+    });
+
+    test('without a subscription then there is no card', () async {
+      final last4 = await endpoint.getCardLast4(userSession.build());
+
+      expect(last4, isNull);
+      expect(requestedPaths, isEmpty);
+    });
 
     test('when not signed in then access is rejected', () async {
       await expectLater(

@@ -406,6 +406,17 @@ class Endpoints extends _is.EndpointDispatch {
                         params['priceId'],
                       ),
         ),
+        'getCardLast4': _is.MethodConnector(
+          name: 'getCardLast4',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['subscription'] as _ilxj0xk8.SubscriptionEndpoint)
+                      .getCardLast4(session),
+        ),
         'getSubscription': _is.MethodConnector(
           name: 'getSubscription',
           params: {},
