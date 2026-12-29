@@ -1,0 +1,183 @@
+---
+title: Setup
+description: Add your Stripe keys, configure Serverpod, and run StripePod on your own machine.
+---
+
+This page takes you from a fresh clone to a working payment in Stripe test mode. You add three Stripe values, fill in one server file and one app file, and start two things: the Stripe CLI and the Serverpod stack, which runs the server and the app.
+
+## Before you start
+
+- **Flutter SDK**, latest stable. Serverpod 4 needs Flutter 3.44.4 or later.
+- **The Serverpod CLI**. Install it with `dart install serverpod_cli` and check it with `serverpod version`. [Serverpod's installation guide](https://docs.serverpod.dev/installation) has the details. You start the server and the app with it.
+- **A Stripe account**. Test mode is enough; no real money moves.
+- **The Stripe CLI**, to receive webhooks on your machine. See [Stripe's install guide](https://docs.stripe.com/stripe-cli).
+
+You do not need Docker. Serverpod 4.1 starts its own embedded Postgres from `stripepod_server/.serverpod/` and downloads the binaries the first time.
+
+All commands start from the repository root.
+
+## The three Stripe values
+
+| Value | Looks like | Where it comes from | Where it goes |
+| --- | --- | --- | --- |
+| Secret key | `sk_test_...` | Stripe Dashboard > Developers > API keys | Server: `passwords.yaml` |
+| Publishable key | `pk_test_...` | Stripe Dashboard > Developers > API keys | App: `env.dart` |
+| Webhook signing secret | `whsec_...` | Printed by `stripe listen` | Server: `passwords.yaml` |
+
+<Warning>
+The secret key and the webhook signing secret stay on the server. Only the publishable key belongs in the app.
+</Warning>
+
+## Set it up
+
+<Steps>
+  <Step title="Configure the server">
+    Copy the password template:
+
+    ```bash
+    cp stripepod_server/config/passwords.yaml.example stripepod_server/config/passwords.yaml
+    ```
+
+    Serverpod loads this file at startup. It has one section for each run mode. To run locally you only need to fill in `development`:
+
+    ```yaml title="stripepod_server/config/passwords.yaml"
+    development:
+      database: '<any password>'
+      redis: '<any password>'
+      serviceSecret: '<random string, at least 20 characters>'
+      stripeServerKey: 'sk_test_...'
+      stripeWebhookSecret: 'whsec_...'
+      jwtHmacSha512PrivateKey: '<random value>'
+      jwtRefreshTokenHashPepper: '<random value>'
+      emailSecretHashPepper: '<random value>'
+    ```
+
+    | Key | What to put there |
+    | --- | --- |
+    | `database` | Any password. It belongs to the embedded Postgres on your machine. |
+    | `redis` | Any value. Redis is turned off in `config/development.yaml`. |
+    | `serviceSecret` | A random string of at least 20 characters. |
+    | `stripeServerKey` | Your Stripe secret key (`sk_test_...`). |
+    | `stripeWebhookSecret` | The signing secret from the Stripe CLI. You get it in step 3. |
+    | `jwtHmacSha512PrivateKey` | Signs the access tokens the server gives out after sign-in. |
+    | `jwtRefreshTokenHashPepper` | Mixed into refresh tokens before they are hashed and stored. |
+    | `emailSecretHashPepper` | Mixed into passwords and verification codes before they are hashed and stored. |
+
+    Generate each random value with this command, once per key:
+
+    ```bash
+    openssl rand -base64 64 | tr -d '\n'
+    ```
+
+    <Info>
+    `passwords.yaml` is ignored by git. Keep the three authentication values stable: changing a JWT value signs everyone out, and changing `emailSecretHashPepper` makes every stored password stop working.
+    </Info>
+
+    The ports are set in `stripepod_server/config/development.yaml`. You only need to change them if one is already taken:
+
+    | Port | Used for |
+    | --- | --- |
+    | 8080 | API server. The app connects here. |
+    | 8081 | Serverpod Insights |
+    | 8082 | Web server. Stripe webhooks arrive at `/webhook`. |
+    | 8090 | Embedded Postgres |
+
+    The Serverpod documentation explains both files in full: see [Configuration](https://docs.serverpod.dev/concepts/configuration) for the config files and passwords, and [Authentication setup](https://docs.serverpod.dev/concepts/authentication/setup) for the three authentication values.
+  </Step>
+
+  <Step title="Configure the app">
+    Copy the app's environment file:
+
+    ```bash
+    cp stripepod_flutter/lib/src/env.example.dart stripepod_flutter/lib/src/env.dart
+    ```
+
+    Then add your publishable key (NOT YOUR SERVERKEY):
+
+    ```dart title="stripepod_flutter/lib/src/env.dart"
+    const stripePublishableKey = 'pk_test_...';
+    ```
+
+    `env.dart` is ignored by git.
+  </Step>
+
+  <Step title="Forward Stripe webhooks">
+    Stripe tells the server that a payment succeeded through a webhook. Stripe cannot reach `localhost`, so the Stripe CLI forwards the events for you.
+
+    Log in once:
+
+    ```bash
+    stripe login
+    ```
+
+    Then start listening, and leave this terminal open:
+
+    ```bash
+    stripe listen --all-snapshot --forward-to http://localhost:8082/webhook
+    ```
+
+    The CLI prints a signing secret that starts with `whsec_`. Put it in `passwords.yaml` as `stripeWebhookSecret`.
+  </Step>
+
+  <Step title="Start the server and the app">
+    In a second terminal, start the stack from the server package. Pick one of the two:
+
+    <Tabs>
+      <TabItem label="Server and app" value="with-app">
+        ```bash
+        cd stripepod_server
+        serverpod start
+        ```
+
+        This starts the embedded Postgres, applies the database migrations, runs the server with hot reload and opens the Flutter app in your browser.
+      </TabItem>
+      <TabItem label="Server only" value="server-only">
+        ```bash
+        cd stripepod_server
+        serverpod start --no-flutter
+        ```
+
+        This starts the embedded Postgres, applies the database migrations and runs the server with hot reload. Use it when you want to run the app yourself, for example on a simulator or a phone. In a third terminal:
+
+        ```bash
+        cd stripepod_flutter
+        flutter run
+        ```
+
+        On a physical device the app cannot reach `localhost` on your computer. Pass your computer's IP address instead:
+
+        ```bash
+        flutter run --dart-define=SERVER_URL=http://<your-ip>:8080/
+        ```
+      </TabItem>
+    </Tabs>
+
+    If you change `passwords.yaml` later, stop the server and start it again so it reads the new values.
+  </Step>
+
+  <Step title="Create an account">
+    The app opens on the sign-in screen. Register with an email and a password. No email is sent in development: the verification code is printed in the server log.
+
+    ```text
+    Registration code for you@example.com: abcd1234
+    ```
+
+    After you sign in, you land on the menu:
+
+    <Tabs groupId="platform">
+      <TabItem label="iOS and Android" value="mobile">
+        <Image src="/assets/menu-mobile.png" alt="The StripePod menu on an iPhone, with a One-time payment card and a Subscription card" width={320} />
+      </TabItem>
+      <TabItem label="Web" value="web">
+        <Image src="/assets/menu-web.png" alt="The StripePod menu in a browser, with a One-time payment card and a Subscription card" />
+      </TabItem>
+    </Tabs>
+  </Step>
+</Steps>
+
+## Check that it works
+
+1. Choose **One-time payment** and pay with Stripe's test card `4242 4242 4242 4242`, any future expiry date and any CVC.
+2. Look at the terminal that runs `stripe listen`. It shows a `payment_intent.succeeded` event forwarded to your server.
+
+If the event does not arrive, check that `stripe listen` is still running and that `stripeWebhookSecret` matches the secret it printed.
