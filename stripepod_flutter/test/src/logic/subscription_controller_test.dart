@@ -196,15 +196,15 @@ void main() {
 
   testWidgets('closing the payment sheet is not an error', (tester) async {
     mockPaymentSheet(tester, confirmed: false);
-    final controller = SubscriptionController(
-      _FakeClient(status: 'incomplete'),
-    );
+    final client = _FakeClient(status: 'incomplete');
+    final controller = SubscriptionController(client);
 
     controller.subscribe('price_1');
     await tester.pump(_wait);
 
     expect(controller.message, isEmpty);
     expect(controller.loading, isFalse);
+    expect(client.reads, 0);
   });
 
   testWidgets('a failed subscribe or upgrade says which one failed', (
@@ -213,6 +213,7 @@ void main() {
     final controller = SubscriptionController(
       _FakeClient(fails: {'subscribe', 'upgrade'}),
     );
+    await controller.load();
 
     await controller.subscribe('price_1');
     expect(controller.message, 'Failed to subscribe: Exception: offline');
@@ -220,6 +221,7 @@ void main() {
     controller.openUpgradePicker('price_2');
     await controller.upgrade('price_2');
     expect(controller.message, 'Failed to upgrade: Exception: offline');
+    expect(controller.subscription?.stripePriceId, 'price_1');
     expect(controller.choosingUpgrade, isFalse);
     expect(controller.loading, isFalse);
   });
