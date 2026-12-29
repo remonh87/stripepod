@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_stripe_web/flutter_stripe_web.dart';
 import 'package:stripepod_client/stripepod_client.dart';
-import 'package:stripepod_flutter/src/ui/app_colors.dart';
-import 'package:stripepod_flutter/src/ui/checkout_parts.dart';
-import 'package:stripepod_flutter/src/ui/platforms/scrollable_payment_element.dart';
+import 'package:stripepod_flutter/src/widgets/app_colors.dart';
+import 'package:stripepod_flutter/src/widgets/checkout/checkout_button.dart';
+import 'package:stripepod_flutter/src/widgets/checkout/checkout_card.dart';
+import 'package:stripepod_flutter/src/widgets/checkout/payment_steps.dart';
+import 'package:stripepod_flutter/src/widgets/checkout/product_card.dart';
+import 'package:stripepod_flutter/src/widgets/checkout/total_row.dart';
+import 'package:stripepod_flutter/src/widgets/web/scrollable_payment_element.dart';
 
-class PayScreenWebImpl extends StatefulWidget {
-  const PayScreenWebImpl({
+class PayPageWebImpl extends StatefulWidget {
+  const PayPageWebImpl({
     required this.client,
     super.key,
   });
@@ -14,10 +18,10 @@ class PayScreenWebImpl extends StatefulWidget {
   final Client client;
 
   @override
-  State<PayScreenWebImpl> createState() => _PayScreenWebImplState();
+  State<PayPageWebImpl> createState() => _PayPageWebImplState();
 }
 
-class _PayScreenWebImplState extends State<PayScreenWebImpl> {
+class _PayPageWebImplState extends State<PayPageWebImpl> {
   static const _desktopBreakpoint = 600.0;
   static const _steps = [
     ('Payment started', 'Our server asks Stripe to set up the payment.'),

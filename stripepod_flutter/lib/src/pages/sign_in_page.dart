@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:serverpod_auth_idp_flutter/serverpod_auth_idp_flutter.dart';
 import 'package:stripepod_client/stripepod_client.dart';
 
-class SignInScreen extends StatelessWidget {
-  const SignInScreen({
+class SignInPage extends StatelessWidget {
+  const SignInPage({
     required this.client,
     super.key,
   });

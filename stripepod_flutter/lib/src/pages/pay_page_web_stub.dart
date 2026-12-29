@@ -3,8 +3,8 @@ import 'package:stripepod_client/stripepod_client.dart';
 
 /// Stub implementation for non-web platforms
 /// This should never be called on non-web platforms
-class PayScreenWebImpl extends StatelessWidget {
-  const PayScreenWebImpl({
+class PayPageWebImpl extends StatelessWidget {
+  const PayPageWebImpl({
     required this.client,
     super.key,
   });

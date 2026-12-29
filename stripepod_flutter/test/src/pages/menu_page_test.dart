@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stripepod_client/stripepod_client.dart';
-import 'package:stripepod_flutter/src/ui/menu_screen.dart';
+import 'package:stripepod_flutter/src/pages/menu_page.dart';
 
 class _FakeClient extends Client {
   _FakeClient(this.status) : super('http://localhost:8080/');
@@ -64,7 +64,7 @@ void main() {
         in cases.entries) {
       await tester.pumpWidget(
         MaterialApp(
-          home: MenuScreen(key: UniqueKey(), client: _FakeClient(status)),
+          home: MenuPage(key: UniqueKey(), client: _FakeClient(status)),
         ),
       );
       await tester.pumpAndSettle();
@@ -80,7 +80,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(home: MenuScreen(client: _FailingClient())),
+      MaterialApp(home: MenuPage(client: _FailingClient())),
     );
     await tester.pumpAndSettle();
 

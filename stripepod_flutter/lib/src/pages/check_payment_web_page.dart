@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:stripepod_client/stripepod_client.dart';
-import 'package:stripepod_flutter/src/retry.dart';
-import 'package:stripepod_flutter/src/ui/app_colors.dart';
-import 'package:stripepod_flutter/src/ui/checkout_parts.dart';
+import 'package:stripepod_flutter/src/logic/retry.dart';
+import 'package:stripepod_flutter/src/widgets/app_colors.dart';
+import 'package:stripepod_flutter/src/widgets/checkout/checkout_button.dart';
+import 'package:stripepod_flutter/src/widgets/checkout/checkout_card.dart';
 
 /// Where Stripe sends the browser back to after a web payment: waits for the
 /// webhook to settle the payment and shows how it ended.
-class CheckPaymentWebScreen extends StatefulWidget {
-  const CheckPaymentWebScreen({
+class CheckPaymentWebPage extends StatefulWidget {
+  const CheckPaymentWebPage({
     required this.paymentIntentId,
     required this.client,
     super.key,
@@ -18,10 +19,10 @@ class CheckPaymentWebScreen extends StatefulWidget {
   final Client client;
 
   @override
-  State<CheckPaymentWebScreen> createState() => _CheckPaymentWebScreenState();
+  State<CheckPaymentWebPage> createState() => _CheckPaymentWebPageState();
 }
 
-class _CheckPaymentWebScreenState extends State<CheckPaymentWebScreen> {
+class _CheckPaymentWebPageState extends State<CheckPaymentWebPage> {
   Payment? _payment;
   Object? _error;
 

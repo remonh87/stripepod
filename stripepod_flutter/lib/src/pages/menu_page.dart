@@ -1,20 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:stripepod_client/stripepod_client.dart';
-import 'package:stripepod_flutter/src/ui/app_colors.dart';
-import 'package:stripepod_flutter/src/ui/sign_out_button.dart';
+import 'package:stripepod_flutter/src/widgets/app_colors.dart';
+import 'package:stripepod_flutter/src/widgets/sign_out_button.dart';
 import 'package:stripepod_flutter/src/wallet_config.dart';
 
-class MenuScreen extends StatefulWidget {
-  const MenuScreen({required this.client, super.key});
+class MenuPage extends StatefulWidget {
+  const MenuPage({required this.client, super.key});
 
   final Client client;
 
   @override
-  State<MenuScreen> createState() => _MenuScreenState();
+  State<MenuPage> createState() => _MenuPageState();
 }
 
-class _MenuScreenState extends State<MenuScreen> {
+class _MenuPageState extends State<MenuPage> {
   late Future<Subscription?> _subscription;
 
   @override

@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stripepod_client/stripepod_client.dart';
-import 'package:stripepod_flutter/src/ui/subscription_screen.dart';
+import 'package:stripepod_flutter/src/pages/subscription_page.dart';
 
 class _FakeClient extends Client {
   _FakeClient({
@@ -108,7 +108,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(home: SubscriptionScreen(client: _FakeClient())),
+      MaterialApp(home: SubscriptionPage(client: _FakeClient())),
     );
     await tester.pumpAndSettle();
 
@@ -127,7 +127,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(home: SubscriptionScreen(client: _FakeClient(priceId: null))),
+      MaterialApp(home: SubscriptionPage(client: _FakeClient(priceId: null))),
     );
     await tester.pumpAndSettle();
 
@@ -156,7 +156,7 @@ void main() {
       final client = _FakeClient(status: 'incomplete');
 
       await tester.pumpWidget(
-        MaterialApp(home: SubscriptionScreen(client: client)),
+        MaterialApp(home: SubscriptionPage(client: client)),
       );
       await tester.pumpAndSettle();
       expect(find.text('10.00 USD per month'), findsOneWidget);
@@ -174,7 +174,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      MaterialApp(home: SubscriptionScreen(client: client)),
+      MaterialApp(home: SubscriptionPage(client: client)),
     );
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Cancel subscription'));
@@ -230,7 +230,7 @@ void main() {
     _FakeClient client,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(home: SubscriptionScreen(client: client)),
+      MaterialApp(home: SubscriptionPage(client: client)),
     );
     await tester.pumpAndSettle();
     expect(find.text('Want more? Go Pro'), findsOneWidget);
@@ -280,7 +280,7 @@ void main() {
   testWidgets('the highest tier offers no upgrade', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
-        home: SubscriptionScreen(client: _FakeClient(priceId: 'price_2')),
+        home: SubscriptionPage(client: _FakeClient(priceId: 'price_2')),
       ),
     );
     await tester.pumpAndSettle();

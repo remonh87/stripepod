@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stripepod_flutter/src/auth_redirect.dart';
+import 'package:stripepod_flutter/src/logic/auth_redirect.dart';
 
 void main() {
   test('sends a signed-out user to sign in from any page', () {

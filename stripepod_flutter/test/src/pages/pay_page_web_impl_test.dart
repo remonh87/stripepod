@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_stripe_web/flutter_stripe_web.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stripepod_client/stripepod_client.dart';
-import 'package:stripepod_flutter/src/ui/platforms/pay_screen_web_impl.dart';
+import 'package:stripepod_flutter/src/pages/pay_page_web_impl.dart';
 
 class _FakeClient extends Client {
   _FakeClient() : super('http://localhost:8080/');
@@ -25,7 +25,7 @@ void main() {
   testWidgets('shows the demo product in the order summary', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
-        home: PayScreenWebImpl(client: Client('http://localhost:8080/')),
+        home: PayPageWebImpl(client: Client('http://localhost:8080/')),
       ),
     );
 
@@ -37,7 +37,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(home: PayScreenWebImpl(client: _FakeClient())),
+      MaterialApp(home: PayPageWebImpl(client: _FakeClient())),
     );
     expect(find.byType(PaymentElement), findsNothing);
 

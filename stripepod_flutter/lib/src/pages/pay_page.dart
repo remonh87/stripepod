@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:stripepod_client/stripepod_client.dart';
-import 'package:stripepod_flutter/src/ui/app_colors.dart';
-import 'package:stripepod_flutter/src/ui/checkout_parts.dart';
-import 'package:stripepod_flutter/src/retry.dart';
+import 'package:stripepod_flutter/src/widgets/app_colors.dart';
+import 'package:stripepod_flutter/src/widgets/checkout/checkout_button.dart';
+import 'package:stripepod_flutter/src/widgets/checkout/payment_steps.dart';
+import 'package:stripepod_flutter/src/widgets/checkout/product_card.dart';
+import 'package:stripepod_flutter/src/widgets/checkout/total_row.dart';
+import 'package:stripepod_flutter/src/logic/retry.dart';
 import 'package:stripepod_flutter/src/wallet_config.dart';
 
-class PayScreen extends StatefulWidget {
-  const PayScreen({
+class PayPage extends StatefulWidget {
+  const PayPage({
     required this.client,
     super.key,
   });
@@ -15,10 +18,10 @@ class PayScreen extends StatefulWidget {
   final Client client;
 
   @override
-  State<PayScreen> createState() => _PayScreenState();
+  State<PayPage> createState() => _PayPageState();
 }
 
-class _PayScreenState extends State<PayScreen> {
+class _PayPageState extends State<PayPage> {
   static const _steps = [
     ('Payment started', 'Our server asks Stripe to set up the payment.'),
     ('Payment sheet open', 'Enter a card or pick Apple Pay or Google Pay.'),

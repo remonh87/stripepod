@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:stripepod_client/stripepod_client.dart';
-import 'platforms/pay_screen_web_impl.dart'
-    if (dart.library.io) 'platforms/pay_screen_web_stub.dart';
+import 'pay_page_web_impl.dart' if (dart.library.io) 'pay_page_web_stub.dart';
 
-class PayScreenWeb extends StatelessWidget {
-  const PayScreenWeb({
+class PayPageWeb extends StatelessWidget {
+  const PayPageWeb({
     required this.client,
     super.key,
   });
@@ -13,6 +12,6 @@ class PayScreenWeb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return PayScreenWebImpl(client: client);
+    return PayPageWebImpl(client: client);
   }
 }

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stripepod_client/stripepod_client.dart';
-import 'package:stripepod_flutter/src/ui/check_payment_web.dart';
+import 'package:stripepod_flutter/src/pages/check_payment_web_page.dart';
 
 class _FakeClient extends Client {
   _FakeClient(this.status) : super('http://localhost:8080/');
@@ -42,7 +42,7 @@ void main() {
     for (final MapEntry(key: status, value: (title, detail)) in cases.entries) {
       await tester.pumpWidget(
         MaterialApp(
-          home: CheckPaymentWebScreen(
+          home: CheckPaymentWebPage(
             key: UniqueKey(),
             paymentIntentId: 'pi_1',
             client: _FakeClient(status),

@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
@@ -6,14 +5,8 @@ import 'package:go_router/go_router.dart';
 import 'package:serverpod_auth_idp_flutter/serverpod_auth_idp_flutter.dart';
 import 'package:serverpod_flutter/serverpod_flutter.dart';
 import 'package:stripepod_client/stripepod_client.dart';
-import 'package:stripepod_flutter/src/auth_redirect.dart';
 import 'package:stripepod_flutter/src/env.dart';
-import 'package:stripepod_flutter/src/ui/check_payment_web.dart';
-import 'package:stripepod_flutter/src/ui/menu_screen.dart';
-import 'package:stripepod_flutter/src/ui/pay_screen.dart';
-import 'package:stripepod_flutter/src/ui/pay_screen_web.dart';
-import 'package:stripepod_flutter/src/ui/sign_in_screen.dart';
-import 'package:stripepod_flutter/src/ui/subscription_screen.dart';
+import 'package:stripepod_flutter/src/router.dart';
 import 'package:stripepod_flutter/src/wallet_config.dart';
 
 /// Sets up a global client object that can be used to talk to the server from
@@ -53,51 +46,7 @@ void main() async {
 
   await Stripe.instance.applySettings();
 
-  router = GoRouter(
-    debugLogDiagnostics: true,
-    refreshListenable: client.auth.authInfoListenable,
-    redirect: (context, state) => authRedirect(
-      signedIn: client.auth.isAuthenticated,
-      location: state.matchedLocation,
-    ),
-    routes: [
-      GoRoute(
-        path: signInPath,
-        builder: (context, state) => SignInScreen(client: client),
-      ),
-      GoRoute(
-        path: '/',
-        builder: (context, state) => MenuScreen(client: client),
-        routes: [
-          GoRoute(
-            path: 'pay',
-            builder: (context, state) => kIsWeb
-                ? PayScreenWeb(client: client)
-                : PayScreen(client: client),
-          ),
-          GoRoute(
-            path: 'subscription',
-            builder: (context, state) => SubscriptionScreen(
-              client: client,
-              redirectStatus: state.uri.queryParameters['redirect_status'],
-              upgradeTo: state.uri.queryParameters['upgrade_to'],
-            ),
-          ),
-          GoRoute(
-            path: 'check-payment',
-            builder: (context, state) {
-              final paymentIntentId =
-                  state.uri.queryParameters['payment_intent'] ?? '';
-              return CheckPaymentWebScreen(
-                paymentIntentId: paymentIntentId,
-                client: client,
-              );
-            },
-          ),
-        ],
-      ),
-    ],
-  );
+  router = createRouter(client);
 
   runApp(const MyApp());
 }

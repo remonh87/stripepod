@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_stripe_web/flutter_stripe_web.dart';
-import 'package:stripepod_flutter/src/ui/checkout_parts.dart';
-import 'package:stripepod_flutter/src/ui/platforms/scrollable_payment_element.dart';
+import 'package:stripepod_flutter/src/widgets/checkout/checkout_button.dart';
+import 'package:stripepod_flutter/src/widgets/web/scrollable_payment_element.dart';
 
 class SubscriptionPayment extends StatelessWidget {
   const SubscriptionPayment({

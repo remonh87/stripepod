@@ -2,16 +2,17 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:stripepod_client/stripepod_client.dart';
-import 'package:stripepod_flutter/src/retry.dart';
-import 'package:stripepod_flutter/src/ui/app_colors.dart';
-import 'package:stripepod_flutter/src/ui/checkout_parts.dart';
+import 'package:stripepod_flutter/src/logic/retry.dart';
+import 'package:stripepod_flutter/src/widgets/app_colors.dart';
+import 'package:stripepod_flutter/src/widgets/checkout/checkout_button.dart';
+import 'package:stripepod_flutter/src/widgets/checkout/checkout_card.dart';
 import 'package:stripepod_flutter/src/wallet_config.dart';
 
-import 'platforms/subscription_payment_web.dart'
-    if (dart.library.io) 'platforms/subscription_payment_stub.dart';
+import '../widgets/web/subscription_payment_web.dart'
+    if (dart.library.io) '../widgets/web/subscription_payment_stub.dart';
 
-class SubscriptionScreen extends StatefulWidget {
-  const SubscriptionScreen({
+class SubscriptionPage extends StatefulWidget {
+  const SubscriptionPage({
     required this.client,
     this.redirectStatus,
     this.upgradeTo,
@@ -27,10 +28,10 @@ class SubscriptionScreen extends StatefulWidget {
   final String? upgradeTo;
 
   @override
-  State<SubscriptionScreen> createState() => _SubscriptionScreenState();
+  State<SubscriptionPage> createState() => _SubscriptionPageState();
 }
 
-class _SubscriptionScreenState extends State<SubscriptionScreen> {
+class _SubscriptionPageState extends State<SubscriptionPage> {
   Subscription? _subscription;
   List<SubscriptionPlan> _plans = [];
   String _message = '';
