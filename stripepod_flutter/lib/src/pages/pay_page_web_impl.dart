@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_stripe_web/flutter_stripe_web.dart';
 import 'package:stripepod_client/stripepod_client.dart';
+import 'package:stripepod_flutter/src/logic/payment_controller.dart';
 import 'package:stripepod_flutter/src/widgets/app_colors.dart';
 import 'package:stripepod_flutter/src/widgets/checkout/checkout_button.dart';
 import 'package:stripepod_flutter/src/widgets/checkout/checkout_card.dart';
@@ -29,22 +30,12 @@ class _PayPageWebImplState extends State<PayPageWebImpl> {
     ('Confirmed by Stripe', 'Stripe sends you back here and tells our server.'),
   ];
 
-  String? _clientSecret;
-  bool _loading = false;
-  String _message = '';
+  late final _controller = PaymentController(widget.client);
 
-  void pay() async {
-    setState(() {
-      _loading = true;
-      _message = '';
-    });
-    try {
-      final paymentInfo = await widget.client.pay.pay(1);
-      _clientSecret = paymentInfo.clientSecret;
-    } catch (e) {
-      _message = 'Failed to pay: $e';
-    }
-    if (mounted) setState(() => _loading = false);
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
   }
 
   void _confirmPayment() async {
@@ -58,19 +49,19 @@ class _PayPageWebImplState extends State<PayPageWebImpl> {
   }
 
   Widget _button() {
-    final clientSecret = _clientSecret;
+    final clientSecret = _controller.clientSecret;
     return CheckoutButton(
       label: clientSecret == null ? 'Continue to payment' : 'Pay \$100.00',
-      onPressed: _loading
+      onPressed: _controller.loading
           ? null
           : clientSecret == null
-          ? pay
+          ? _controller.startPayment
           : _confirmPayment,
     );
   }
 
   Widget _paymentElementOrHint() {
-    final clientSecret = _clientSecret;
+    final clientSecret = _controller.clientSecret;
     return clientSecret == null
         ? const Text(
             'Start the payment to fill in your card details.',
@@ -83,10 +74,16 @@ class _PayPageWebImplState extends State<PayPageWebImpl> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        PaymentSteps(steps: _steps, done: _clientSecret == null ? 0 : 1),
-        if (_message.isNotEmpty) ...[
+        PaymentSteps(
+          steps: _steps,
+          done: _controller.clientSecret == null ? 0 : 1,
+        ),
+        if (_controller.message.isNotEmpty) ...[
           const SizedBox(height: 14),
-          Text(_message, style: const TextStyle(color: Color(0xFFB42318))),
+          Text(
+            _controller.message,
+            style: const TextStyle(color: Color(0xFFB42318)),
+          ),
         ],
       ],
     );
@@ -145,7 +142,7 @@ class _PayPageWebImplState extends State<PayPageWebImpl> {
         const TotalRow(),
         const SizedBox(height: 16),
         Expanded(
-          child: _clientSecret == null
+          child: _controller.clientSecret == null
               ? ListView(children: [_statusAndMessage()])
               : _paymentElementOrHint(),
         ),
@@ -157,37 +154,42 @@ class _PayPageWebImplState extends State<PayPageWebImpl> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: groundColor,
-      appBar: AppBar(
-        backgroundColor: groundColor,
-        foregroundColor: inkColor,
-        centerTitle: true,
-        title: const Text(
-          'Checkout',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-        ),
-      ),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final isDesktop = constraints.maxWidth >= _desktopBreakpoint;
-              return Align(
-                alignment: Alignment.topCenter,
-                child: SizedBox(
-                  width: isDesktop
-                      ? constraints.maxWidth.clamp(0, 1100)
-                      : constraints.maxWidth.clamp(0, 800),
-                  height: constraints.maxHeight,
-                  child: isDesktop ? _desktopLayout() : _mobileLayout(),
-                ),
-              );
-            },
+    return ListenableBuilder(
+      listenable: _controller,
+      builder: (context, _) {
+        return Scaffold(
+          backgroundColor: groundColor,
+          appBar: AppBar(
+            backgroundColor: groundColor,
+            foregroundColor: inkColor,
+            centerTitle: true,
+            title: const Text(
+              'Checkout',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            ),
           ),
-        ),
-      ),
+          body: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final isDesktop = constraints.maxWidth >= _desktopBreakpoint;
+                  return Align(
+                    alignment: Alignment.topCenter,
+                    child: SizedBox(
+                      width: isDesktop
+                          ? constraints.maxWidth.clamp(0, 1100)
+                          : constraints.maxWidth.clamp(0, 800),
+                      height: constraints.maxHeight,
+                      child: isDesktop ? _desktopLayout() : _mobileLayout(),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

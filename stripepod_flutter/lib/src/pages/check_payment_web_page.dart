@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:stripepod_client/stripepod_client.dart';
-import 'package:stripepod_flutter/src/logic/retry.dart';
+import 'package:stripepod_flutter/src/logic/payment_controller.dart';
 import 'package:stripepod_flutter/src/widgets/app_colors.dart';
 import 'package:stripepod_flutter/src/widgets/checkout/checkout_button.dart';
 import 'package:stripepod_flutter/src/widgets/checkout/checkout_card.dart';
@@ -23,133 +23,131 @@ class CheckPaymentWebPage extends StatefulWidget {
 }
 
 class _CheckPaymentWebPageState extends State<CheckPaymentWebPage> {
-  Payment? _payment;
-  Object? _error;
+  late final _controller = PaymentController(widget.client);
 
   @override
   void initState() {
     super.initState();
-    _checkPayment();
+    _controller.checkPayment(widget.paymentIntentId);
   }
 
-  void _checkPayment() async {
-    try {
-      final payment = await simpleRetry(
-        action: () => widget.client.pay.getPaymentById(widget.paymentIntentId),
-        retryWhen: (payment) => payment.status == PaymentStatus.pending,
-      );
-      if (mounted) setState(() => _payment = payment);
-    } catch (e) {
-      if (mounted) setState(() => _error = e);
-    }
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final payment = _payment;
-    final error = _error;
+    return ListenableBuilder(
+      listenable: _controller,
+      builder: (context, _) {
+        final payment = _controller.payment;
+        final error = _controller.error;
 
-    return Scaffold(
-      backgroundColor: groundColor,
-      appBar: AppBar(
-        backgroundColor: groundColor,
-        foregroundColor: inkColor,
-        centerTitle: true,
-        title: const Text(
-          'Checkout',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-        ),
-      ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 48, 24, 28),
-          children: [
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: CheckoutCard(
-                  padding: const EdgeInsets.all(40),
-                  child: Column(
-                    children: [
-                      ...switch ((payment?.status, error)) {
-                        (_, final Object error) => _result(
-                          icon: Icons.error_outline,
-                          iconColor: _failedColor,
-                          circleColor: _failedTint,
-                          title: 'Could not check your payment',
-                          body: 'Reload this page to try again. $error',
-                        ),
-                        (null, _) => _result(
-                          icon: null,
-                          iconColor: accentColor,
-                          circleColor: _accentTint,
-                          title: 'Checking your payment…',
-                          body:
-                              'Stripe sent you back here. We are waiting for '
-                              'Stripe to confirm the payment, which usually '
-                              'takes a few seconds.',
-                        ),
-                        (PaymentStatus.succeeded, _) => [
-                          ..._result(
-                            icon: Icons.check,
-                            iconColor: Colors.white,
-                            circleColor: successColor,
-                            title: 'Payment succeeded',
-                            body: 'Thanks. Stripe confirmed your payment.',
-                          ),
-                          const SizedBox(height: 28),
-                          _Summary(payment: payment!),
-                        ],
-                        (PaymentStatus.pending, _) => _result(
-                          icon: Icons.schedule,
-                          iconColor: accentColor,
-                          circleColor: _accentTint,
-                          title: 'Payment still processing',
-                          body:
-                              'Stripe has not confirmed the payment yet. '
-                              'Reload this page in a minute to check again.',
-                        ),
-                        (_, _) => [
-                          ..._result(
-                            icon: Icons.close,
-                            iconColor: _failedColor,
-                            circleColor: _failedTint,
-                            title: 'Payment failed',
-                            body:
-                                'Nothing was charged. Try again, or use '
-                                'another card.',
-                          ),
-                          const SizedBox(height: 28),
-                          SizedBox(
-                            width: double.infinity,
-                            child: CheckoutButton(
-                              label: 'Try again',
-                              onPressed: () => context.go('/pay'),
+        return Scaffold(
+          backgroundColor: groundColor,
+          appBar: AppBar(
+            backgroundColor: groundColor,
+            foregroundColor: inkColor,
+            centerTitle: true,
+            title: const Text(
+              'Checkout',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            ),
+          ),
+          body: SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(24, 48, 24, 28),
+              children: [
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 520),
+                    child: CheckoutCard(
+                      padding: const EdgeInsets.all(40),
+                      child: Column(
+                        children: [
+                          ...switch ((payment?.status, error)) {
+                            (_, final Object error) => _result(
+                              icon: Icons.error_outline,
+                              iconColor: _failedColor,
+                              circleColor: _failedTint,
+                              title: 'Could not check your payment',
+                              body: 'Reload this page to try again. $error',
                             ),
+                            (null, _) => _result(
+                              icon: null,
+                              iconColor: accentColor,
+                              circleColor: _accentTint,
+                              title: 'Checking your payment…',
+                              body:
+                                  'Stripe sent you back here. We are waiting for '
+                                  'Stripe to confirm the payment, which usually '
+                                  'takes a few seconds.',
+                            ),
+                            (PaymentStatus.succeeded, _) => [
+                              ..._result(
+                                icon: Icons.check,
+                                iconColor: Colors.white,
+                                circleColor: successColor,
+                                title: 'Payment succeeded',
+                                body: 'Thanks. Stripe confirmed your payment.',
+                              ),
+                              const SizedBox(height: 28),
+                              _Summary(payment: payment!),
+                            ],
+                            (PaymentStatus.pending, _) => _result(
+                              icon: Icons.schedule,
+                              iconColor: accentColor,
+                              circleColor: _accentTint,
+                              title: 'Payment still processing',
+                              body:
+                                  'Stripe has not confirmed the payment yet. '
+                                  'Reload this page in a minute to check again.',
+                            ),
+                            (_, _) => [
+                              ..._result(
+                                icon: Icons.close,
+                                iconColor: _failedColor,
+                                circleColor: _failedTint,
+                                title: 'Payment failed',
+                                body:
+                                    'Nothing was charged. Try again, or use '
+                                    'another card.',
+                              ),
+                              const SizedBox(height: 28),
+                              SizedBox(
+                                width: double.infinity,
+                                child: CheckoutButton(
+                                  label: 'Try again',
+                                  onPressed: () => context.go('/pay'),
+                                ),
+                              ),
+                            ],
+                          },
+                          const SizedBox(height: 16),
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              foregroundColor: accentColor,
+                              minimumSize: const Size(0, 48),
+                              textStyle: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            onPressed: () => context.go('/'),
+                            child: const Text('Back to home'),
                           ),
                         ],
-                      },
-                      const SizedBox(height: 16),
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          foregroundColor: accentColor,
-                          minimumSize: const Size(0, 48),
-                          textStyle: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        onPressed: () => context.go('/'),
-                        child: const Text('Back to home'),
                       ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
