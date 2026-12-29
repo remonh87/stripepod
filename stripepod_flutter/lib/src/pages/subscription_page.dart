@@ -1,12 +1,10 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:stripepod_client/stripepod_client.dart';
-import 'package:stripepod_flutter/src/logic/retry.dart';
+import 'package:stripepod_flutter/src/logic/plans.dart';
+import 'package:stripepod_flutter/src/logic/subscription_controller.dart';
 import 'package:stripepod_flutter/src/widgets/app_colors.dart';
 import 'package:stripepod_flutter/src/widgets/checkout/checkout_button.dart';
 import 'package:stripepod_flutter/src/widgets/checkout/checkout_card.dart';
-import 'package:stripepod_flutter/src/wallet_config.dart';
 
 import '../widgets/web/subscription_payment_web.dart'
     if (dart.library.io) '../widgets/web/subscription_payment_stub.dart';
@@ -32,127 +30,25 @@ class SubscriptionPage extends StatefulWidget {
 }
 
 class _SubscriptionPageState extends State<SubscriptionPage> {
-  Subscription? _subscription;
-  List<SubscriptionPlan> _plans = [];
-  String _message = '';
-  bool _loading = true;
-  String? _clientSecret;
-  String _returnPath = 'subscription';
-  String? _selectedPriceId;
-  bool _choosingUpgrade = false;
-  String? _cardLast4;
+  late final _controller = SubscriptionController(widget.client);
 
   @override
   void initState() {
     super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    final upgradeTo = widget.upgradeTo;
-    try {
-      if (widget.redirectStatus == 'succeeded') {
-        _subscription = await _awaitWebhook(
-          upgradeTo == null
-              ? (subscription) => subscription?.status != 'incomplete'
-              : (subscription) => subscription?.stripePriceId == upgradeTo,
-        );
-      } else {
-        _subscription = await widget.client.subscription.getSubscription();
-        if (widget.redirectStatus == 'failed') _message = 'Payment failed';
-      }
-      _plans = await widget.client.subscription.listPlans();
-    } catch (e) {
-      _message = 'Failed to load the subscription: $e';
-    }
-    if (mounted) setState(() => _loading = false);
-  }
-
-  // The webhook updates the subscription, usually within seconds.
-  Future<Subscription?> _awaitWebhook(
-    bool Function(Subscription? subscription) done,
-  ) {
-    return simpleRetry(
-      action: widget.client.subscription.getSubscription,
-      retryWhen: (subscription) => !done(subscription),
+    _controller.load(
+      redirectStatus: widget.redirectStatus,
+      upgradeTo: widget.upgradeTo,
     );
   }
 
-  Future<void> _subscribe(String priceId) => _pay(
-    () => widget.client.subscription.subscribe(priceId),
-    failure: 'Failed to subscribe',
-    returnPath: 'subscription',
-    done: (subscription) => subscription?.status != 'incomplete',
-  );
-
-  Future<void> _upgrade(String priceId) => _pay(
-    () => widget.client.subscription.upgrade(priceId),
-    failure: 'Failed to upgrade',
-    returnPath: 'subscription?upgrade_to=$priceId',
-    done: (subscription) => subscription?.stripePriceId == priceId,
-  );
-
-  /// Runs [start] and, when it returns a client secret, confirms that payment
-  /// with the payment sheet, or on web the Payment Element, which returns to
-  /// [returnPath]. Then waits until the stored subscription is [done].
-  Future<void> _pay(
-    Future<String?> Function() start, {
-    required String failure,
-    required String returnPath,
-    required bool Function(Subscription? subscription) done,
-  }) async {
-    setState(() {
-      _loading = true;
-      _message = '';
-    });
-
-    try {
-      final clientSecret = await start();
-      if (clientSecret != null && kIsWeb) {
-        if (mounted) {
-          setState(() {
-            _clientSecret = clientSecret;
-            _returnPath = returnPath;
-            _loading = false;
-          });
-        }
-        return;
-      }
-      if (clientSecret != null) {
-        await Stripe.instance.initPaymentSheet(
-          paymentSheetParameters: SetupPaymentSheetParameters(
-            paymentIntentClientSecret: clientSecret,
-            merchantDisplayName: merchantDisplayName,
-          ),
-        );
-        await Stripe.instance.presentPaymentSheet();
-      }
-      _subscription = await _awaitWebhook(done);
-    } on StripeException catch (e) {
-      // Closing the payment sheet is not a failure.
-      if (e.error.code != FailureCode.Canceled) _message = '$failure: $e';
-    } catch (e) {
-      _message = '$failure: $e';
-    }
-    if (mounted) {
-      setState(() {
-        _choosingUpgrade = false;
-        _loading = false;
-      });
-    }
-  }
-
-  Future<void> _loadCard() async {
-    try {
-      final last4 = await widget.client.subscription.getCardLast4();
-      if (mounted) setState(() => _cardLast4 = last4);
-    } catch (_) {
-      // Only the card is left out; the upgrade itself still works.
-    }
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
   }
 
   Future<void> _cancel(SubscriptionPlan? plan) async {
-    final periodEnd = _subscription?.currentPeriodEnd?.toLocal();
+    final periodEnd = _controller.subscription?.currentPeriodEnd?.toLocal();
     final confirmed = MediaQuery.sizeOf(context).width >= 600
         ? await showDialog<bool>(
             context: context,
@@ -188,111 +84,97 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
               ),
             ),
           );
-    if (confirmed != true) return;
-
-    setState(() {
-      _loading = true;
-      _message = '';
-    });
-    try {
-      _subscription = await widget.client.subscription.cancel();
-    } catch (e) {
-      _message = 'Failed to cancel: $e';
-    }
-    if (mounted) setState(() => _loading = false);
+    if (confirmed == true) await _controller.cancel();
   }
 
-  // Null for rows stored before the price was, and for a price no longer listed.
-  SubscriptionPlan? get _currentPlan => _plans
-      .where((plan) => plan.priceId == _subscription?.stripePriceId)
-      .firstOrNull;
+  SubscriptionPlan? get _currentPlan =>
+      currentPlan(_controller.plans, _controller.subscription);
 
-  List<SubscriptionPlan> _upgradesFor(SubscriptionPlan plan) => [
-    for (final other in _sortedPlans)
-      if (other.unitAmount > plan.unitAmount &&
-          other.interval == plan.interval &&
-          other.intervalCount == plan.intervalCount &&
-          other.currency == plan.currency)
-        other,
-  ];
+  List<SubscriptionPlan> _upgradesFor(SubscriptionPlan plan) =>
+      upgradesFor(plan, _controller.plans);
 
   @override
   Widget build(BuildContext context) {
-    final status = _subscription?.status;
-    final clientSecret = _clientSecret;
-    final subscribed = status == 'active' || status == 'past_due';
+    return ListenableBuilder(
+      listenable: _controller,
+      builder: (context, _) {
+        final status = _controller.subscription?.status;
+        final clientSecret = _controller.clientSecret;
+        final subscribed = status == 'active' || status == 'past_due';
 
-    final Widget content;
-    if (_loading) {
-      content = const Center(child: CircularProgressIndicator());
-    } else if (clientSecret != null) {
-      content = SubscriptionPayment(
-        clientSecret: clientSecret,
-        returnPath: _returnPath,
-        onError: (error) => setState(() => _message = 'Failed to pay: $error'),
-      );
-    } else if (subscribed && _choosingUpgrade) {
-      content = _planPicker(
-        offered: _upgradesFor(_currentPlan!),
-        title: 'Upgrade your plan',
-        subtitle: 'Your new plan starts right away.',
-        action: 'Upgrade to',
-        onConfirm: _upgrade,
-        footnote: _ChargeNote(last4: _cardLast4),
-      );
-    } else if (subscribed) {
-      content = ListView(children: [_overview(_subscription!)]);
-    } else {
-      content = _planPicker(
-        offered: _sortedPlans,
-        title: 'Choose a plan',
-        subtitle: 'Billed through Stripe. Cancel any time.',
-        action: 'Subscribe to',
-        onConfirm: _subscribe,
-      );
-    }
+        final Widget content;
+        if (_controller.loading) {
+          content = const Center(child: CircularProgressIndicator());
+        } else if (clientSecret != null) {
+          content = SubscriptionPayment(
+            clientSecret: clientSecret,
+            returnPath: _controller.returnPath,
+            onError: _controller.paymentFailed,
+          );
+        } else if (subscribed && _controller.choosingUpgrade) {
+          content = _planPicker(
+            offered: _upgradesFor(_currentPlan!),
+            title: 'Upgrade your plan',
+            subtitle: 'Your new plan starts right away.',
+            action: 'Upgrade to',
+            onConfirm: _controller.upgrade,
+            footnote: _ChargeNote(last4: _controller.cardLast4),
+          );
+        } else if (subscribed) {
+          content = ListView(children: [_overview(_controller.subscription!)]);
+        } else {
+          content = _planPicker(
+            offered: _sortedPlans,
+            title: 'Choose a plan',
+            subtitle: 'Billed through Stripe. Cancel any time.',
+            action: 'Subscribe to',
+            onConfirm: _controller.subscribe,
+          );
+        }
 
-    final scaffold = Scaffold(
-      backgroundColor: groundColor,
-      appBar: AppBar(
-        backgroundColor: groundColor,
-        foregroundColor: inkColor,
-        centerTitle: true,
-        title: const Text(
-          'Subscription',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-        ),
-      ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: content),
-                  if (_message.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      _message,
-                      style: const TextStyle(color: _dangerColor),
-                    ),
-                  ],
-                ],
+        final scaffold = Scaffold(
+          backgroundColor: groundColor,
+          appBar: AppBar(
+            backgroundColor: groundColor,
+            foregroundColor: inkColor,
+            centerTitle: true,
+            title: const Text(
+              'Subscription',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            ),
+          ),
+          body: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: content),
+                      if (_controller.message.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          _controller.message,
+                          style: const TextStyle(color: _dangerColor),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
-        ),
-      ),
-    );
-    return PopScope(
-      canPop: !_choosingUpgrade,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) setState(() => _choosingUpgrade = false);
+        );
+        return PopScope(
+          canPop: !_controller.choosingUpgrade,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _controller.closeUpgradePicker();
+          },
+          child: scaffold,
+        );
       },
-      child: scaffold,
     );
   }
 
@@ -444,13 +326,7 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
             _UpgradeCard(
               plan: plan,
               upgrade: upgrade,
-              onPressed: () {
-                setState(() {
-                  _selectedPriceId = upgrade.priceId;
-                  _choosingUpgrade = true;
-                });
-                _loadCard();
-              },
+              onPressed: () => _controller.openUpgradePicker(upgrade.priceId),
             )
           else
             const _HighestTierCard(),
@@ -510,9 +386,7 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
     );
   }
 
-  // The most expensive plan is the highest tier.
-  List<SubscriptionPlan> get _sortedPlans =>
-      [..._plans]..sort((a, b) => a.unitAmount.compareTo(b.unitAmount));
+  List<SubscriptionPlan> get _sortedPlans => sortedByTier(_controller.plans);
 
   Widget _planPicker({
     required List<SubscriptionPlan> offered,
@@ -524,7 +398,7 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
   }) {
     final plans = _sortedPlans;
     final selected = offered
-        .where((plan) => plan.priceId == _selectedPriceId)
+        .where((plan) => plan.priceId == _controller.selectedPriceId)
         .firstOrNull;
     final selectedPlan = selected ?? offered.firstOrNull;
 
@@ -560,7 +434,7 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
                   tier: plans.indexOf(plan),
                   tiers: plans.length,
                   selected: plan == selectedPlan,
-                  onTap: () => setState(() => _selectedPriceId = plan.priceId),
+                  onTap: () => _controller.selectPlan(plan.priceId),
                 ),
                 const SizedBox(height: 12),
               ],
