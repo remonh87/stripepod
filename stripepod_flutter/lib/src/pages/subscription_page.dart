@@ -3,13 +3,14 @@ import 'package:stripepod_client/stripepod_client.dart';
 import 'package:stripepod_flutter/src/logic/plans.dart';
 import 'package:stripepod_flutter/src/logic/subscription_controller.dart';
 import 'package:stripepod_flutter/src/widgets/app_colors.dart';
+import 'package:stripepod_flutter/src/widgets/checkout/checkout_scaffold.dart';
 import 'package:stripepod_flutter/src/widgets/subscription/cancel_confirmation.dart';
 import 'package:stripepod_flutter/src/widgets/subscription/charge_note.dart';
 import 'package:stripepod_flutter/src/widgets/subscription/plan_picker.dart';
 import 'package:stripepod_flutter/src/widgets/subscription/subscription_overview.dart';
 
-import '../widgets/web/subscription_payment_web.dart'
-    if (dart.library.io) '../widgets/web/subscription_payment_stub.dart';
+import '../widgets/web/payment_form_web.dart'
+    if (dart.library.io) '../widgets/web/payment_form_stub.dart';
 
 class SubscriptionPage extends StatefulWidget {
   const SubscriptionPage({
@@ -64,9 +65,8 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
       listenable: _controller,
       builder: (context, _) {
         final subscription = _controller.subscription;
-        final status = subscription?.status;
         final clientSecret = _controller.clientSecret;
-        final subscribed = status == 'active' || status == 'past_due';
+        final subscribed = isSubscribed(subscription);
         final plans = sortedByTier(_controller.plans);
         final plan = currentPlan(_controller.plans, subscription);
 
@@ -74,9 +74,10 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
         if (_controller.loading) {
           content = const Center(child: CircularProgressIndicator());
         } else if (clientSecret != null) {
-          content = SubscriptionPayment(
+          content = PaymentForm(
             clientSecret: clientSecret,
             returnPath: _controller.returnPath,
+            label: 'Confirm payment',
             onError: _controller.paymentFailed,
           );
         } else if (subscribed && _controller.choosingUpgrade) {
@@ -119,36 +120,25 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
           );
         }
 
-        final scaffold = Scaffold(
-          backgroundColor: groundColor,
-          appBar: AppBar(
-            backgroundColor: groundColor,
-            foregroundColor: inkColor,
-            centerTitle: true,
-            title: const Text(
-              'Subscription',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
-          ),
-          body: SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(child: content),
-                      if (_controller.message.isNotEmpty) ...[
-                        const SizedBox(height: 12),
-                        Text(
-                          _controller.message,
-                          style: const TextStyle(color: _dangerColor),
-                        ),
-                      ],
+        final scaffold = CheckoutScaffold(
+          title: 'Subscription',
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: content),
+                    if (_controller.message.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        _controller.message,
+                        style: const TextStyle(color: dangerColor),
+                      ),
                     ],
-                  ),
+                  ],
                 ),
               ),
             ),
@@ -165,5 +155,3 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
     );
   }
 }
-
-const _dangerColor = Color(0xFFB42318);

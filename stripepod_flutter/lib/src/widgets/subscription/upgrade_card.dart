@@ -3,7 +3,7 @@ import 'package:stripepod_client/stripepod_client.dart';
 import 'package:stripepod_flutter/src/widgets/app_colors.dart';
 import 'package:stripepod_flutter/src/widgets/checkout/checkout_button.dart';
 import 'package:stripepod_flutter/src/widgets/subscription/card_heading.dart';
-import 'package:stripepod_flutter/src/widgets/subscription/format.dart';
+import 'package:stripepod_flutter/src/widgets/format.dart';
 
 class UpgradeCard extends StatelessWidget {
   const UpgradeCard({
@@ -28,7 +28,7 @@ class UpgradeCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: const Color(0xFFF7F7FE),
+        color: selectedTint,
         border: Border.all(color: accentColor, width: 2),
         borderRadius: BorderRadius.circular(20),
       ),

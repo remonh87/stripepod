@@ -150,6 +150,18 @@ void main() {
     expect(controller.loading, isFalse);
   });
 
+  testWidgets('a web payment the form cannot confirm reports the failure', (
+    tester,
+  ) async {
+    final controller = PaymentController(_FakeClient());
+    await controller.startPayment();
+
+    controller.paymentFailed('card declined');
+
+    expect(controller.message, 'Failed to pay: card declined');
+    expect(controller.clientSecret, 'pi_1_secret_2');
+  });
+
   testWidgets('checking a payment waits until the webhook has settled it', (
     tester,
   ) async {

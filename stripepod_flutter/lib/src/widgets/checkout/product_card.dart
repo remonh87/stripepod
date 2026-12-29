@@ -15,7 +15,7 @@ class ProductCard extends StatelessWidget {
             width: 60,
             height: 60,
             decoration: BoxDecoration(
-              color: const Color(0xFFEEEDFD),
+              color: accentTint,
               borderRadius: BorderRadius.circular(16),
             ),
             child: const Icon(

@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:stripepod_client/stripepod_client.dart';
 import 'package:stripepod_flutter/src/widgets/app_colors.dart';
 import 'package:stripepod_flutter/src/widgets/checkout/checkout_card.dart';
-import 'package:stripepod_flutter/src/widgets/subscription/format.dart';
+import 'package:stripepod_flutter/src/widgets/checkout/detail_row.dart';
+import 'package:stripepod_flutter/src/widgets/format.dart';
 import 'package:stripepod_flutter/src/widgets/subscription/highest_tier_card.dart';
 import 'package:stripepod_flutter/src/widgets/subscription/status_badge.dart';
 import 'package:stripepod_flutter/src/widgets/subscription/upgrade_card.dart';
@@ -161,17 +162,17 @@ class SubscriptionOverview extends StatelessWidget {
                   !cancelling &&
                   plan != null &&
                   periodEnd != null) ...[
-                _DetailRow(
+                DetailRow(
                   'Next payment',
                   '${formatAmount(plan.unitAmount, plan.currency)} on ${formatDate(periodEnd)}',
                 ),
                 const Divider(height: 1),
               ],
               if (plan != null) ...[
-                _DetailRow('Billing', 'Every ${formatInterval(plan)}'),
+                DetailRow('Billing', 'Every ${formatInterval(plan)}'),
                 const Divider(height: 1),
               ],
-              _DetailRow(
+              DetailRow(
                 'Member since',
                 formatDate(subscription.createdAt.toLocal()),
               ),
@@ -194,8 +195,8 @@ class SubscriptionOverview extends StatelessWidget {
           OutlinedButton(
             style: OutlinedButton.styleFrom(
               backgroundColor: Colors.white,
-              foregroundColor: _dangerColor,
-              side: const BorderSide(color: Color(0xFFF1C4C0)),
+              foregroundColor: dangerColor,
+              side: const BorderSide(color: dangerBorder),
               minimumSize: const Size.fromHeight(52),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
@@ -221,36 +222,3 @@ class SubscriptionOverview extends StatelessWidget {
     );
   }
 }
-
-class _DetailRow extends StatelessWidget {
-  const _DetailRow(this.label, this.value);
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 13),
-      child: Row(
-        children: [
-          Text(label, style: const TextStyle(fontSize: 15, color: mutedColor)),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: inkColor,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-const _dangerColor = Color(0xFFB42318);

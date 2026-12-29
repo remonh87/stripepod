@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:stripepod_client/stripepod_client.dart';
+import 'package:stripepod_flutter/src/logic/plans.dart';
 import 'package:stripepod_flutter/src/widgets/app_colors.dart';
 import 'package:stripepod_flutter/src/widgets/sign_out_button.dart';
 import 'package:stripepod_flutter/src/wallet_config.dart';
@@ -54,7 +55,7 @@ class _MenuPageState extends State<MenuPage> {
       future: _subscription,
       builder: (context, snapshot) {
         final status = snapshot.data?.status;
-        final subscribed = status == 'active' || status == 'past_due';
+        final subscribed = isSubscribed(snapshot.data);
         final periodEnd = snapshot.data?.currentPeriodEnd?.toLocal();
         final String description;
         if (snapshot.hasError) {
@@ -74,8 +75,8 @@ class _MenuPageState extends State<MenuPage> {
           badge: subscribed
               ? _Badge(
                   label: status == 'active' ? 'Active' : 'Payment due',
-                  background: const Color(0xFFE2F5EA),
-                  foreground: const Color(0xFF0F6B42),
+                  background: successTint,
+                  foreground: successInk,
                 )
               : null,
           title: 'Subscription',
@@ -238,9 +239,7 @@ class _MenuCard extends StatelessWidget {
                     width: 48,
                     height: 48,
                     decoration: BoxDecoration(
-                      color: accent
-                          ? const Color(0x29FFFFFF)
-                          : const Color(0xFFEEEDFD),
+                      color: accent ? const Color(0x29FFFFFF) : accentTint,
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: Icon(

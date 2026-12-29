@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:stripepod_client/stripepod_client.dart';
 import 'package:stripepod_flutter/src/widgets/app_colors.dart';
-import 'package:stripepod_flutter/src/widgets/subscription/format.dart';
+import 'package:stripepod_flutter/src/widgets/format.dart';
 
 /// Asks whether to cancel, in a dialog on wide screens and a bottom sheet on
 /// narrow ones. Completes with true when the user confirms.
@@ -76,13 +76,11 @@ class CancelConfirmation extends StatelessWidget {
     );
     final cancel = TextButton(
       style: TextButton.styleFrom(
-        foregroundColor: _dangerColor,
+        foregroundColor: dangerColor,
         minimumSize: Size.fromHeight(wide ? 52 : 48),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: wide
-              ? const BorderSide(color: Color(0xFFF1C4C0))
-              : BorderSide.none,
+          side: wide ? const BorderSide(color: dangerBorder) : BorderSide.none,
         ),
         textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
       ),
@@ -105,12 +103,12 @@ class CancelConfirmation extends StatelessWidget {
                 width: 52,
                 height: 52,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFDECEA),
+                  color: dangerTint,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: const Icon(
                   Icons.error_outline,
-                  color: _dangerColor,
+                  color: dangerColor,
                   size: 26,
                 ),
               ),
@@ -216,5 +214,3 @@ class _CancelFact extends StatelessWidget {
     );
   }
 }
-
-const _dangerColor = Color(0xFFB42318);

@@ -1,5 +1,8 @@
 import 'package:stripepod_client/stripepod_client.dart';
 
+bool isSubscribed(Subscription? subscription) =>
+    subscription?.status == 'active' || subscription?.status == 'past_due';
+
 // The most expensive plan is the highest tier.
 List<SubscriptionPlan> sortedByTier(List<SubscriptionPlan> plans) =>
     [...plans]..sort((a, b) => a.unitAmount.compareTo(b.unitAmount));

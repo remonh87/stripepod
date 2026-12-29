@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:stripepod_client/stripepod_client.dart';
 import 'package:stripepod_flutter/src/widgets/app_colors.dart';
-import 'package:stripepod_flutter/src/widgets/subscription/format.dart';
+import 'package:stripepod_flutter/src/widgets/format.dart';
 
 class PlanCard extends StatelessWidget {
   const PlanCard({
@@ -24,7 +24,7 @@ class PlanCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected ? const Color(0xFFF7F7FE) : Colors.white,
+      color: selected ? selectedTint : Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
         side: BorderSide(

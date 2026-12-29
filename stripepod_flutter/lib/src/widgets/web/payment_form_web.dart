@@ -3,10 +3,11 @@ import 'package:flutter_stripe_web/flutter_stripe_web.dart';
 import 'package:stripepod_flutter/src/widgets/checkout/checkout_button.dart';
 import 'package:stripepod_flutter/src/widgets/web/scrollable_payment_element.dart';
 
-class SubscriptionPayment extends StatelessWidget {
-  const SubscriptionPayment({
+class PaymentForm extends StatelessWidget {
+  const PaymentForm({
     required this.clientSecret,
     required this.returnPath,
+    required this.label,
     required this.onError,
     super.key,
   });
@@ -15,6 +16,7 @@ class SubscriptionPayment extends StatelessWidget {
 
   /// Where Stripe sends the browser after the payment, relative to the app.
   final String returnPath;
+  final String label;
   final void Function(Object error) onError;
 
   Future<void> _confirm() async {
@@ -38,7 +40,7 @@ class SubscriptionPayment extends StatelessWidget {
       children: [
         Expanded(child: ScrollablePaymentElement(clientSecret: clientSecret)),
         const SizedBox(height: 16),
-        CheckoutButton(label: 'Confirm payment', onPressed: _confirm),
+        CheckoutButton(label: label, onPressed: _confirm),
       ],
     );
   }

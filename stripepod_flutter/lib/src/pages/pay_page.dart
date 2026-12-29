@@ -3,6 +3,7 @@ import 'package:stripepod_client/stripepod_client.dart';
 import 'package:stripepod_flutter/src/logic/payment_controller.dart';
 import 'package:stripepod_flutter/src/widgets/app_colors.dart';
 import 'package:stripepod_flutter/src/widgets/checkout/checkout_button.dart';
+import 'package:stripepod_flutter/src/widgets/checkout/checkout_scaffold.dart';
 import 'package:stripepod_flutter/src/widgets/checkout/payment_steps.dart';
 import 'package:stripepod_flutter/src/widgets/checkout/product_card.dart';
 import 'package:stripepod_flutter/src/widgets/checkout/total_row.dart';
@@ -48,64 +49,53 @@ class _PayPageState extends State<PayPage> {
           _ => 'Waiting for Stripe…',
         };
 
-        return Scaffold(
-          backgroundColor: groundColor,
-          appBar: AppBar(
-            backgroundColor: groundColor,
-            foregroundColor: inkColor,
-            centerTitle: true,
-            title: const Text(
-              'Checkout',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
-          ),
-          body: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: ListView(
-                      children: [
-                        const ProductCard(),
+        return CheckoutScaffold(
+          title: 'Checkout',
+          body: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: ListView(
+                    children: [
+                      const ProductCard(),
+                      const SizedBox(height: 14),
+                      const TotalRow(),
+                      const SizedBox(height: 22),
+                      PaymentSteps(
+                        steps: _steps,
+                        done: _controller.stepsDone,
+                      ),
+                      if (succeeded) ...[
                         const SizedBox(height: 14),
-                        const TotalRow(),
-                        const SizedBox(height: 22),
-                        PaymentSteps(
-                          steps: _steps,
-                          done: _controller.stepsDone,
+                        const _Banner(
+                          text: 'Payment succeeded',
+                          icon: Icons.check_circle_outline,
+                          background: successTint,
+                          foreground: successInk,
                         ),
-                        if (succeeded) ...[
-                          const SizedBox(height: 14),
-                          const _Banner(
-                            text: 'Payment succeeded',
-                            icon: Icons.check_circle_outline,
-                            background: Color(0xFFE2F5EA),
-                            foreground: Color(0xFF0F6B42),
-                          ),
-                        ],
-                        if (_controller.message.isNotEmpty) ...[
-                          const SizedBox(height: 14),
-                          _Banner(
-                            text: _controller.message,
-                            icon: Icons.error_outline,
-                            background: const Color(0xFFFDECEA),
-                            foreground: const Color(0xFFB42318),
-                          ),
-                        ],
                       ],
-                    ),
+                      if (_controller.message.isNotEmpty) ...[
+                        const SizedBox(height: 14),
+                        _Banner(
+                          text: _controller.message,
+                          icon: Icons.error_outline,
+                          background: dangerTint,
+                          foreground: dangerColor,
+                        ),
+                      ],
+                    ],
                   ),
-                  const SizedBox(height: 16),
-                  CheckoutButton(
-                    label: label,
-                    onPressed: _controller.loading
-                        ? null
-                        : _controller.payWithPaymentSheet,
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 16),
+                CheckoutButton(
+                  label: label,
+                  onPressed: _controller.loading
+                      ? null
+                      : _controller.payWithPaymentSheet,
+                ),
+              ],
             ),
           ),
         );

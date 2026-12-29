@@ -108,6 +108,12 @@ class PaymentController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Web: the Payment Element could not confirm the payment.
+  void paymentFailed(Object error) {
+    message = 'Failed to pay: $error';
+    notifyListeners();
+  }
+
   Future<void> checkPayment(String paymentIntentId) async {
     try {
       payment = await _waitForWebhook(paymentIntentId);
