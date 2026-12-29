@@ -14,51 +14,48 @@ When Serverpod came out it was a game changer for Flutter developers because now
 
 ## ✅ The Solution
 
-This repository is a clean, vertical slice of a production payment flow. It uses:
+This repository is a clean, vertical slice of a production payment flow, on iOS, Android and the web. It includes:
 
-- **Serverpod 4.0**: Leveraging the latest backend architecture
-- **Stripe Payment Sheet**: Native UI for Card, Apple Pay, and Google Pay
-- **Secure Webhooks**: Verifying signatures and handling idempotency
-- **Database Logging**: Storing payment status in Postgres (not in memory)
-- **Authentication**: Email + password sign-in with Serverpod's auth module and built-in sign-in UI; every payment belongs to the user who made it
+- **One-time payments**: Stripe Payment Sheet on mobile (card, Apple Pay, Google Pay) and the Payment Element on the web
+- **Subscriptions**: plans read live from your Stripe prices, subscribe, upgrade to a higher plan with proration (including 3-D Secure), and cancel at the end of the period
+- **Secure webhooks**: signatures are verified, and every event is checked against the Stripe API, so duplicate and out-of-order events are harmless
+- **Database records**: payment and subscription status stored in Postgres, not in memory
+- **Authentication**: email and password sign-in with Serverpod's auth module and its built-in sign-in UI; every payment and subscription belongs to the user who made it
+- **Serverpod 4.1**: with its embedded Postgres, so local development needs no Docker
 
 ## 🏗 Architecture
 
 We follow the **"Verify, Don't Trust"** principle. The App handles the UI, but the Server handles the logic.
 
+After sign-in the app opens on a menu with two flows: **One-time payment** and **Subscription**. A one-time payment works like this:
+
 1. **App**: Requests a PaymentIntent from Serverpod backend
 2. **Server**: Creates an Intent and logs a pending record in the database
 3. **App**: Displays the native Stripe Payment Sheet (mobile) or PaymentElement (web)
 4. **Stripe**: Charges the card and fires a webhook to Serverpod
-5. **Server**: Validates the webhook signature and updates the database record to `succeeded`
+5. **Server**: Validates the webhook signature, fetches the PaymentIntent from Stripe, and updates the database record to `succeeded`
+
+Subscriptions follow the same pattern: the server creates the subscription in Stripe, the app confirms the first invoice's payment, and webhooks keep the stored status in sync. See [Subscriptions](#8-subscriptions).
 
 ## 🛠 Prerequisites
 
 - **Flutter SDK** (Latest Stable)
-- **Serverpod** (Version 4.0+) see [serverpod docs](https://docs.serverpod.dev/next/)
-- **Docker Desktop** (Running)
+- **Serverpod** (Version 4.1+) see [serverpod docs](https://docs.serverpod.dev/next/)
 - **Stripe Account & Stripe CLI** (For local webhook testing) [See stripe docs](https://stripe.com/docs/stripe-cli)
+
+Docker is not needed for local development: Serverpod starts an embedded Postgres from `stripepod_server/.serverpod/` and downloads its binaries the first time.
 
 ## 🚀 Quick Start (Integration in < 10 Mins)
 
-### 1. Infrastructure Setup
+### 1. Server configuration
 
-Navigate to the server directory and start the infrastructure.
-
-```bash
-cd stripepod_server
-docker compose up --build --detach
-```
-
-### 2. Configuration
-
-Duplicate the password template and fill in your secrets.
+All commands start from the repository root. Duplicate the password template and fill in your secrets.
 
 ```bash
-cp config/passwords.yaml.example config/passwords.yaml
+cp stripepod_server/config/passwords.yaml.example stripepod_server/config/passwords.yaml
 ```
 
-**Edit `passwords.yaml`**: Add your Database password and Stripe Secret Key (`sk_test_...`).
+**Edit `passwords.yaml`**: Replace every placeholder. The Stripe Secret Key (`sk_test_...`) comes from the Stripe Dashboard; the webhook secret comes in step 3.
 
 #### Authentication secrets
 
@@ -84,6 +81,16 @@ The `tr` removes the line break that `openssl` inserts halfway through, so you c
 
 In production you can pass the secrets as environment variables instead of using the file, for example `SERVERPOD_PASSWORD_jwtHmacSha512PrivateKey`. See Serverpod's [authentication setup guide](https://docs.serverpod.dev/concepts/authentication/setup), the [JWT token manager docs](https://docs.serverpod.dev/concepts/authentication/token-managers/jwt-token-manager) (including how to rotate the signing key without signing everyone out), and the [email provider setup](https://docs.serverpod.dev/concepts/authentication/providers/email/setup).
 
+### 2. App configuration
+
+Copy the app's environment file and add your Stripe **publishable** key (`pk_test_...`).
+
+```bash
+cp stripepod_flutter/lib/src/env.example.dart stripepod_flutter/lib/src/env.dart
+```
+
+`env.dart` is ignored by git.
+
 ### 3. Stripe CLI (Crucial)
 
 To receive webhooks locally, you must tunnel them to your localhost.
@@ -103,15 +110,16 @@ Copy the **Signing Secret** (`whsec_...`) output by the CLI and add it to your `
 
 ### 4. Run the Server
 
-Apply the database migrations (creates the `payments` table and the authentication tables) and start the server.
+Apply the database migrations (creates the `payments` and `subscriptions` tables and the authentication tables) and start the server. This also starts the embedded Postgres.
 
 ```bash
+cd stripepod_server
 dart bin/main.dart --apply-migrations
 ```
 
 ### 5. Run the App
 
-Launch the Flutter client.
+In a second terminal, launch the Flutter client.
 
 ```bash
 cd stripepod_flutter
@@ -154,28 +162,39 @@ The native payment sheet offers Google Pay and Apple Pay next to cards. The serv
 
 ### 8. Subscriptions
 
-The **Subscription** button on the pay screen lists every active recurring price in your Stripe account, each with a **Select** button, following [Stripe's subscription guide](https://docs.stripe.com/billing/subscriptions/build-subscriptions). Prices without a fixed amount, such as tiered ones, are not listed.
+The **Subscription** card on the menu opens the plans: every active recurring price in your Stripe account, following [Stripe's subscription guide](https://docs.stripe.com/billing/subscriptions/build-subscriptions). Prices without a fixed amount, such as tiered ones, are not listed.
 
-1. Create at least one recurring price, in test mode. For example, a $10/month plan:
+Create at least one recurring price, in test mode. Create two or more with the same interval to try upgrades. For example, a $10/month plan:
 
 ```bash
 stripe prices create --unit-amount=1000 --currency=usd \
   -d "recurring[interval]=month" -d "product_data[name]=StripePod monthly"
 ```
 
-2. Apply the migration (`dart bin/main.dart --apply-migrations`), which creates the `subscriptions` table.
+Once subscribed, the screen shows the current plan, the next payment date and the card it is charged to. From there a subscriber can:
 
-The server keeps the status up to date from these events. `stripe listen --all-snapshot` forwards them already; for a Dashboard webhook endpoint, add:
+- **Upgrade** to a more expensive plan with the same interval and currency. The prorated difference is charged at once, and the plan only changes after that payment succeeds. If the bank asks for 3-D Secure, the app shows the challenge.
+- **Cancel** at the end of the current period. The plan stays active until then, and the user can subscribe again afterwards.
+
+A user can have one active or past-due subscription at a time. The server keeps the status up to date from these events. `stripe listen --all-snapshot` forwards them already; for a Dashboard webhook endpoint, add:
 
 - `invoice.paid`
 - `invoice.payment_failed`
 - `customer.subscription.updated`
 - `customer.subscription.deleted`
+- `customer.subscription.pending_update_applied` and `customer.subscription.pending_update_expired` (upgrades)
 - `payment_intent.succeeded` and `payment_intent.payment_failed` (one-time payments)
 
-To cancel, use the Stripe Dashboard; the app shows the new status.
-
 > Webhook events must use API version `2025-03-31.basil` or later. Older versions put the subscription id elsewhere in the invoice, and the event is ignored. With the CLI, add `--latest` to `stripe listen` if your account's default version is older.
+
+### 9. Tests and test data
+
+```bash
+(cd stripepod_server && dart test)     # integration tests; Stripe is mocked
+(cd stripepod_flutter && flutter test) # widget tests
+```
+
+To start over in test mode, `stripepod_server/scripts/reset_test_customers.sh` deletes every Stripe test customer the app created, which also cancels their subscriptions, and empties the local `subscriptions` table. It needs the `stripe` CLI, `jq` and a running server, and asks before deleting anything.
 
 ## 🧐 Pragmatic Notes (Why we built it this way)
 
@@ -185,24 +204,24 @@ You will notice we generate a table `payments` and write to it immediately when 
 
 > **Tip**: Never rely on in-memory state for payments. If your server restarts during a transaction, the record is lost. Always write to disk (DB).
 
-### 2. The "Hardcoded" Frontend
+### 2. The Hardcoded Product
 
-The product catalog is hardcoded in the Flutter UI.
+The one-time payment sells a single product that `ProductEndpoint` returns from code ($100.00). The price is set on the server, so the app cannot change the amount. Subscription plans, by contrast, are read from your Stripe prices.
 
-> **Tip**: We did this to keep the boilerplate dependency-free. In a real app, you would fetch this from the DB, but for this starter kit, we prioritized readability over complexity.
+> **Tip**: In a real app you would fetch products from the database or from Stripe; for this starter kit we prioritized readability over completeness.
 
 ### 3. Payments Belong to Users
 
-The `pay` endpoint requires a signed-in user and stores that user's id on the payment. `getPaymentById` only returns your own payments; someone else's payment gives the same "not found" error as a missing one, so the endpoint does not reveal which payment ids exist.
+The payment and subscription endpoints require a signed-in user. `pay` stores that user's id on the payment, and the subscription endpoints only act on the signed-in user's own subscription. `getPaymentById` only returns your own payments; someone else's payment gives the same "not found" error as a missing one, so the endpoint does not reveal which payment ids exist.
 
 > **Tip**: Authorization lives on the server. Hiding a button in the app does not protect an endpoint.
 
-### 4. Zero Frontend Dependencies
+### 4. No State Management Package
 
-We used `StatefulWidget` and `ValueNotifier` instead of Bloc/Riverpod. The only extra packages are Serverpod's own auth packages.
+We used `StatefulWidget` and `ValueNotifier` instead of Bloc/Riverpod. Besides Serverpod and Stripe, the app only adds `go_router`, which handles the redirects back from Stripe on the web.
 
 > **Tip**: Dependencies are debt. This boilerplate is designed to be copy-pasted into any architecture without conflicting with your existing state management.
 
 ---
 
-**Disclaimer**: This code is provided "as is" for educational purposes. Always perform a security audit before deploying financial code to production. Payments now require a signed-in user, but before using this code in production you should still add rate limiting on the pay endpoint, app attestation, and real email delivery for verification codes.
+**Disclaimer**: This code is provided "as is" for educational purposes. Always perform a security audit before deploying financial code to production. Payments now require a signed-in user, but before using this code in production you should still add rate limiting on the payment and subscription endpoints, app attestation, and real email delivery for verification codes.
