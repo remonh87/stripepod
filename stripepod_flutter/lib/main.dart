@@ -18,7 +18,6 @@ import 'package:stripepod_flutter/src/wallet_config.dart';
 /// instead of using a global client object. This is just a simple example.
 late final Client client;
 
-late String serverUrl;
 late GoRouter router;
 
 void main() async {
