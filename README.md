@@ -37,6 +37,14 @@ After sign-in the app opens on a menu with two flows: **One-time payment** and *
 
 Subscriptions follow the same pattern: the server creates the subscription in Stripe, the app confirms the first invoice's payment, and webhooks keep the stored status in sync. See [Subscriptions](#-subscriptions).
 
+### Where the app's code lives
+
+The Flutter app in `stripepod_flutter/lib/src` is split by layer, so you can copy the part you need:
+
+- **`logic/`**: the part to copy. It calls the server and Stripe and contains no layout. `payment_controller.dart` holds the one-time payment, `subscription_controller.dart` holds subscribe, upgrade and cancel, and `plans.dart` holds the rules for tiers and upgrades.
+- **`pages/`**: the screens. The pay and subscription pages listen to their controller and put widgets together.
+- **`widgets/`**: the styled building blocks, grouped in `checkout/`, `subscription/` and `web/` (the Payment Element, which only compiles for the web).
+
 ## 🛠 Prerequisites
 
 - **Flutter SDK** (Latest Stable)
@@ -136,7 +144,7 @@ A user can have one active or past-due subscription at a time. The server keeps 
 
 ```bash
 (cd stripepod_server && dart test)     # integration tests; Stripe is mocked
-(cd stripepod_flutter && flutter test) # widget tests
+(cd stripepod_flutter && flutter test) # controller and widget tests
 ```
 
 To start over in test mode, `stripepod_server/scripts/reset_test_customers.sh` deletes every Stripe test customer the app created, which also cancels their subscriptions, and empties the local `subscriptions` table. It needs the `stripe` CLI, `jq` and a running server, and asks before deleting anything.
@@ -163,7 +171,7 @@ The payment and subscription endpoints require a signed-in user. `pay` stores th
 
 ### 4. No State Management Package
 
-We used `StatefulWidget` and `ValueNotifier` instead of Bloc/Riverpod. Besides Serverpod and Stripe, the app only adds `go_router`, which handles the redirects back from Stripe on the web.
+We used `StatefulWidget` and `ChangeNotifier` instead of Bloc/Riverpod. Each flow has one controller in `logic/`: a plain class with state fields and action methods, which translates almost line for line into a Cubit or a Notifier. Besides Serverpod and Stripe, the app only adds `go_router`, which handles the redirects back from Stripe on the web.
 
 > **Tip**: Dependencies are debt. This boilerplate is designed to be copy-pasted into any architecture without conflicting with your existing state management.
 
