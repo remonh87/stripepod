@@ -155,7 +155,7 @@ void main() {
     expect(client.subscribedPriceId, 'price_2');
   });
 
-  Future<void> openCancelSheet(WidgetTester tester, _FakeClient client) async {
+  Future<void> openCancelDialog(WidgetTester tester, _FakeClient client) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -174,7 +174,7 @@ void main() {
     tester,
   ) async {
     final client = _FakeClient();
-    await openCancelSheet(tester, client);
+    await openCancelDialog(tester, client);
 
     await tester.tap(find.text('Yes, cancel subscription'));
     await tester.pumpAndSettle();
@@ -187,7 +187,7 @@ void main() {
 
   testWidgets('keeping the plan calls nothing', (tester) async {
     final client = _FakeClient();
-    await openCancelSheet(tester, client);
+    await openCancelDialog(tester, client);
 
     await tester.tap(find.text('Keep my plan'));
     await tester.pumpAndSettle();
@@ -201,7 +201,7 @@ void main() {
     tester,
   ) async {
     final client = _FakeClient(cancelFails: true);
-    await openCancelSheet(tester, client);
+    await openCancelDialog(tester, client);
 
     await tester.tap(find.text('Yes, cancel subscription'));
     await tester.pumpAndSettle();

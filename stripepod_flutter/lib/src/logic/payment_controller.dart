@@ -35,21 +35,6 @@ class PaymentController extends ChangeNotifier {
     message = '';
     notifyListeners();
 
-    // normally you would request them in the app checkout screen
-    final billingDetails = BillingDetails(
-      name: 'My company',
-      email: 'email@mycompany.com',
-      phone: '+48888000888',
-      address: Address(
-        city: 'Houston',
-        country: 'US',
-        line1: '1459  Circle Drive',
-        line2: '',
-        state: 'Texas',
-        postalCode: '77063',
-      ),
-    );
-
     try {
       final paymentInfo = await _client.pay.pay(1);
       stepsDone = 1;
@@ -64,7 +49,6 @@ class PaymentController extends ChangeNotifier {
       await Stripe.instance.initPaymentSheet(
         paymentSheetParameters: SetupPaymentSheetParameters(
           paymentIntentClientSecret: paymentInfo.clientSecret,
-          billingDetails: billingDetails,
           merchantDisplayName: merchantDisplayName,
           // flutter_stripe refuses to open the sheet, cards included, when it
           // gets an Apple Pay config without a merchant identifier.

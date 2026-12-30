@@ -51,10 +51,12 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
   }
 
   Future<void> _cancel(SubscriptionPlan? plan) async {
-    final confirmed = await showCancelConfirmation(
-      context,
-      plan: plan,
-      periodEnd: _controller.subscription?.currentPeriodEnd?.toLocal(),
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => CancelConfirmation(
+        plan: plan,
+        periodEnd: _controller.subscription?.currentPeriodEnd?.toLocal(),
+      ),
     );
     if (confirmed == true) await _controller.cancel();
   }
