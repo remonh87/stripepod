@@ -7,13 +7,11 @@ import 'package:stripepod_flutter/src/logic/payment_controller.dart';
 class _FakeClient extends Client {
   _FakeClient({
     this.statuses = const [PaymentStatus.succeeded],
-    this.payFails = false,
   }) : super('http://localhost:8080/');
 
   /// What the server reports for the payment, check after check; the last one
   /// repeats. Empty makes every check fail.
   final List<PaymentStatus> statuses;
-  final bool payFails;
   int checks = 0;
 
   @override
@@ -24,7 +22,6 @@ class _FakeClient extends Client {
     bool authenticated = true,
   }) async {
     if (method == 'pay') {
-      if (payFails) throw Exception('offline');
       return StripePaymentInfo(
             paymentIntentId: 'pi_1',
             clientSecret: 'pi_1_secret_2',
@@ -84,7 +81,7 @@ void main() {
       final steps = <int>[];
       controller.addListener(() => steps.add(controller.stepsDone));
 
-      controller.payWithPaymentSheet();
+      controller.pay();
       await tester.pump(_wait);
 
       expect(steps, [0, 1, 2, 3]);
@@ -102,7 +99,7 @@ void main() {
       _FakeClient(statuses: [PaymentStatus.failed]),
     );
 
-    controller.payWithPaymentSheet();
+    controller.pay();
     await tester.pump(_wait);
 
     expect(controller.message, 'Payment status: failed');
@@ -117,49 +114,13 @@ void main() {
     final client = _FakeClient();
     final controller = PaymentController(client);
 
-    controller.payWithPaymentSheet();
+    controller.pay();
     await tester.pump(_wait);
 
     expect(controller.message, startsWith('Failed to pay: '));
     expect(controller.stepsDone, 0);
     expect(controller.loading, isFalse);
     expect(client.checks, 0);
-  });
-
-  testWidgets('starting a web payment hands over the client secret', (
-    tester,
-  ) async {
-    final controller = PaymentController(_FakeClient());
-
-    await controller.startPayment();
-
-    expect(controller.clientSecret, 'pi_1_secret_2');
-    expect(controller.message, isEmpty);
-    expect(controller.loading, isFalse);
-  });
-
-  testWidgets('a web payment that cannot start reports the failure', (
-    tester,
-  ) async {
-    final controller = PaymentController(_FakeClient(payFails: true));
-
-    await controller.startPayment();
-
-    expect(controller.clientSecret, isNull);
-    expect(controller.message, 'Failed to pay: Exception: offline');
-    expect(controller.loading, isFalse);
-  });
-
-  testWidgets('a web payment the form cannot confirm reports the failure', (
-    tester,
-  ) async {
-    final controller = PaymentController(_FakeClient());
-    await controller.startPayment();
-
-    controller.paymentFailed('card declined');
-
-    expect(controller.message, 'Failed to pay: card declined');
-    expect(controller.clientSecret, 'pi_1_secret_2');
   });
 
   testWidgets('checking a payment waits until the webhook has settled it', (

@@ -4,21 +4,21 @@ import 'package:stripepod_client/stripepod_client.dart';
 import 'package:stripepod_flutter/src/logic/retry.dart';
 import 'package:stripepod_flutter/src/wallet_config.dart';
 
-/// The one-time payment. Mobile pays in one go with [payWithPaymentSheet].
-/// The web takes two pages, because Stripe redirects the browser: the pay page
-/// calls [startPayment] and the page Stripe sends the browser back to calls
+/// The one-time payment. On mobile [pay] does all of it. The web takes two
+/// pages, because Stripe redirects the browser: on the pay page [pay] only gets
+/// the [clientSecret], and the page Stripe sends the browser back to calls
 /// [checkPayment].
 class PaymentController extends ChangeNotifier {
   PaymentController(this._client);
 
   final Client _client;
 
-  /// Mobile: how many of the three payment steps are behind us.
+  /// How many of the three payment steps are behind us.
   int stepsDone = 0;
   bool loading = false;
   String message = '';
 
-  /// Web: set by [startPayment], for the Payment Element.
+  /// Web: set by [pay], for the Payment Element.
   String? clientSecret;
 
   /// Web: how the payment ended, set by [checkPayment].
@@ -29,7 +29,7 @@ class PaymentController extends ChangeNotifier {
 
   bool _disposed = false;
 
-  Future<void> payWithPaymentSheet() async {
+  Future<void> pay() async {
     loading = true;
     stepsDone = 0;
     message = '';
@@ -53,6 +53,12 @@ class PaymentController extends ChangeNotifier {
     try {
       final paymentInfo = await _client.pay.pay(1);
       stepsDone = 1;
+      if (kIsWeb) {
+        clientSecret = paymentInfo.clientSecret;
+        loading = false;
+        notifyListeners();
+        return;
+      }
       notifyListeners();
       const countryCode = merchantCountryCode;
       await Stripe.instance.initPaymentSheet(
@@ -90,20 +96,6 @@ class PaymentController extends ChangeNotifier {
       message = 'Failed to pay: $e';
     }
 
-    loading = false;
-    notifyListeners();
-  }
-
-  Future<void> startPayment() async {
-    loading = true;
-    message = '';
-    notifyListeners();
-    try {
-      final paymentInfo = await _client.pay.pay(1);
-      clientSecret = paymentInfo.clientSecret;
-    } catch (e) {
-      message = 'Failed to pay: $e';
-    }
     loading = false;
     notifyListeners();
   }

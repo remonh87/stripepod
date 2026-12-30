@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:serverpod_auth_idp_flutter/serverpod_auth_idp_flutter.dart';
 import 'package:stripepod_client/stripepod_client.dart';
@@ -6,7 +5,6 @@ import 'package:stripepod_flutter/src/logic/auth_redirect.dart';
 import 'package:stripepod_flutter/src/pages/check_payment_web_page.dart';
 import 'package:stripepod_flutter/src/pages/menu_page.dart';
 import 'package:stripepod_flutter/src/pages/pay_page.dart';
-import 'package:stripepod_flutter/src/pages/pay_page_web.dart';
 import 'package:stripepod_flutter/src/pages/sign_in_page.dart';
 import 'package:stripepod_flutter/src/pages/subscription_page.dart';
 
@@ -29,8 +27,7 @@ GoRouter createRouter(Client client) {
         routes: [
           GoRoute(
             path: 'pay',
-            builder: (context, state) =>
-                kIsWeb ? PayPageWeb(client: client) : PayPage(client: client),
+            builder: (context, state) => PayPage(client: client),
           ),
           GoRoute(
             path: 'subscription',

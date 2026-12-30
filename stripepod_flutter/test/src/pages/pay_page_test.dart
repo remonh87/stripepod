@@ -12,4 +12,13 @@ void main() {
     expect(find.text('StripePod demo'), findsOneWidget);
     expect(find.textContaining('Arkbridge'), findsNothing);
   });
+
+  testWidgets('mobile keeps one column on a wide screen', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(home: PayPage(client: Client('http://localhost:8080/'))),
+    );
+
+    expect(find.text('Pay \$100.00'), findsOneWidget);
+    expect(find.text('Payment details'), findsNothing);
+  });
 }

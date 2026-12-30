@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_stripe_web/flutter_stripe_web.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stripepod_client/stripepod_client.dart';
-import 'package:stripepod_flutter/src/pages/pay_page_web.dart';
+import 'package:stripepod_flutter/src/pages/pay_page.dart';
 
 class _FakeClient extends Client {
   _FakeClient() : super('http://localhost:8080/');
@@ -22,22 +22,11 @@ class _FakeClient extends Client {
 }
 
 void main() {
-  testWidgets('shows the demo product in the order summary', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: PayPageWeb(client: Client('http://localhost:8080/')),
-      ),
-    );
-
-    expect(find.text('StripePod demo'), findsOneWidget);
-    expect(find.textContaining('Arkbridge'), findsNothing);
-  });
-
   testWidgets('shows the card form after starting the payment', (
     tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(home: PayPageWeb(client: _FakeClient())),
+      MaterialApp(home: PayPage(client: _FakeClient())),
     );
     expect(find.byType(PaymentElement), findsNothing);
 
@@ -57,7 +46,7 @@ void main() {
       tester.view.physicalSize = size;
       await tester.pumpWidget(
         MaterialApp(
-          home: PayPageWeb(key: UniqueKey(), client: _FakeClient()),
+          home: PayPage(key: UniqueKey(), client: _FakeClient()),
         ),
       );
       await tester.tap(find.text('Continue to payment'));
