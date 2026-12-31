@@ -11,6 +11,15 @@
           "href": "/setup"
         }
       ]
+    },
+    {
+      "group": "How it works",
+      "pages": [
+        {
+          "title": "Architecture",
+          "href": "/architecture"
+        }
+      ]
     }
   ]
 }

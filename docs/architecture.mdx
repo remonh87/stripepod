@@ -1,0 +1,153 @@
+---
+title: Architecture
+description: How a payment travels from the Flutter app to the Serverpod server, to Stripe, and back.
+---
+
+StripePod follows one rule: **verify, don't trust**. The app shows the screens, but the server decides what a payment costs and whether it succeeded. This page follows a one-time payment through every step, and then shows how subscriptions use the same pattern.
+
+## The parts
+
+| Part | Where | What it does |
+| --- | --- | --- |
+| Flutter app | `stripepod_flutter` | Shows the screens and collects the card details with Stripe's own UI. |
+| Generated client | `stripepod_client` | Typed Dart calls to the server. Serverpod generates it from the server's endpoints. |
+| Serverpod server | `stripepod_server` | Sets the price, talks to the Stripe API, receives webhooks and stores the result in the database. |
+| Stripe | | Charges the card and reports the result to the server. |
+
+Each part only gets what it needs:
+
+- **The price** is set on the server. The app sends a product id, never an amount.
+- **The card details** go from the app straight to Stripe. They never reach your server.
+- **The secret key and the webhook signing secret** stay on the server. The app only holds the publishable key.
+- **The result** comes from Stripe to the server through a webhook. The app asks the server how the payment ended; it does not decide that itself.
+
+## A one-time payment
+
+```mermaid
+sequenceDiagram
+    participant App as Flutter app
+    participant Server as Serverpod server
+    participant DB as Postgres
+    participant Stripe
+
+    App->>Server: pay(productId)
+    Server->>Stripe: Create PaymentIntent
+    Stripe-->>Server: PaymentIntent id and client secret
+    Server->>DB: Insert payment (pending)
+    Server-->>App: PaymentIntent id and client secret
+
+    App->>Stripe: Confirm payment with card details
+    Stripe-->>App: Payment submitted
+
+    Stripe->>Server: Webhook payment_intent.succeeded
+    Server->>Server: Verify signature
+    Server->>Stripe: Get PaymentIntent
+    Stripe-->>Server: Status succeeded
+    Server->>DB: Update payment (succeeded)
+
+    loop While the payment is pending
+        App->>Server: getPaymentById
+        Server-->>App: Payment
+    end
+```
+
+<Steps>
+  <Step title="The app asks the server for a payment">
+    `PaymentController.pay` calls `client.pay.pay(1)` with the id of the product. Like every payment and subscription endpoint, `pay` needs a signed-in user.
+  </Step>
+
+  <Step title="The server creates the PaymentIntent">
+    `PayEndpoint.pay` looks up the product and its price, and asks Stripe for a PaymentIntent with that amount. It then inserts a row in the `payments` table with the status `pending` and the id of the user, and returns the PaymentIntent id and its client secret to the app.
+
+    The row is written before the user pays, so the payment survives a server restart.
+  </Step>
+
+  <Step title="The app confirms the payment with Stripe">
+    The app hands the client secret to Stripe's UI. The user enters a card, or picks Apple Pay or Google Pay, and Stripe's SDK sends those details to Stripe.
+
+    A client secret only lets the app confirm this one PaymentIntent. It cannot change the amount.
+  </Step>
+
+  <Step title="Stripe tells the server how it ended">
+    Stripe sends a `payment_intent.succeeded` or `payment_intent.payment_failed` event to `/webhook` on the server. The server checks the event, reads the PaymentIntent from the Stripe API and updates the row. See [The webhook](#the-webhook).
+  </Step>
+
+  <Step title="The app reads the result from the server">
+    The app calls `getPaymentById` until the status is no longer `pending`: up to five times, two seconds apart. The endpoint only returns the signed-in user's own payments.
+  </Step>
+</Steps>
+
+### Mobile and web
+
+Steps 1, 2, 4 and 5 are the same on every platform. Step 3 differs, because Stripe on the web redirects the browser.
+
+<Tabs groupId="platform">
+  <TabItem label="iOS and Android" value="mobile">
+    The app opens Stripe's native Payment Sheet over the pay page. When the sheet closes, `pay` carries on and waits for the webhook. The whole payment is one call to `PaymentController.pay`.
+  </TabItem>
+  <TabItem label="Web" value="web">
+    The pay page shows Stripe's Payment Element. When the user pays, Stripe sends the browser to `/check-payment` in the app and adds the PaymentIntent id to the address:
+
+    ```text
+    /check-payment?payment_intent=pi_...&redirect_status=succeeded
+    ```
+
+    The redirect reloads the app, so everything it held in memory is gone. `CheckPaymentWebPage` takes the id from the address and calls `PaymentController.checkPayment`, which waits for the webhook. The page ignores `redirect_status`: the address bar is not proof of payment.
+  </TabItem>
+</Tabs>
+
+## The webhook
+
+Anyone on the internet can send a request to `/webhook`, so the server trusts nothing in it until it is checked.
+
+1. **The signature.** Stripe signs every event with the webhook signing secret. `verifyStripeSignature` computes the same signature over the raw request body and compares the two. An event without a valid signature gets a `401`.
+2. **The timestamp.** An event signed more than five minutes ago is refused, so an old event cannot be sent again.
+3. **The current state.** The server only takes the id from the event. It then reads the PaymentIntent from the Stripe API and stores that status. This makes duplicate events and events that arrive in the wrong order harmless.
+
+Subscription charges also send `payment_intent` events. They have no row in `payments`, and the server answers those with a `200` and does nothing.
+
+The stored status follows the status of the PaymentIntent in Stripe:
+
+| Stripe | Stored as |
+| --- | --- |
+| `succeeded` | `succeeded` |
+| `processing` | `pending` |
+| `canceled` | `canceled` |
+| Any `requires_...` status | `failed` |
+
+<Info>
+The webhook arrives on Serverpod's web server, on port 8082 in development. The app talks to the API server on port 8080.
+</Info>
+
+## Subscriptions
+
+A subscription follows the same pattern: the server creates it in Stripe, the app confirms the payment, and the webhook stores the result. The server keeps one row per subscription in the `subscriptions` table.
+
+| Action | Server | App | Then |
+| --- | --- | --- | --- |
+| Show the plans | Reads the active recurring prices from Stripe. | Shows them. | |
+| Subscribe | Creates a Stripe customer the first time, and an incomplete subscription. Stores the row and returns the client secret of the first invoice. | Confirms the payment, as in step 3. | The webhook stores the new status. The app waits until it is no longer `incomplete`. |
+| Upgrade | Checks that the new plan costs more and has the same interval and currency. Changes the price in Stripe, which charges the prorated difference. | Only when the bank asks for 3-D Secure: confirms the payment. | The plan changes after the payment succeeds. The app waits until the stored price is the new one. |
+| Cancel | Tells Stripe to cancel at the end of the period, and stores that at once. | Shows it. | The webhook stores `canceled` when the period ends. |
+
+The app sends the id of a Stripe price to subscribe or upgrade. The server only accepts a price that is in its own list of plans.
+
+For every subscription event the server reads the subscription from the Stripe API and stores its status, price, cancellation flag and period end, as it does for a one-time payment. The README lists the [events to subscribe to](https://github.com/remonh87/stripepod#-subscriptions).
+
+On the web, Stripe sends the browser back to `/subscription`, and for an upgrade it adds `upgrade_to` with the new price. Here the app does read `redirect_status`, but only to decide whether to wait for the webhook. What it shows still comes from the server.
+
+## Where the code lives
+
+| Step | File |
+| --- | --- |
+| Start a payment and wait for the result | `stripepod_flutter/lib/src/logic/payment_controller.dart` |
+| Subscribe, upgrade and cancel | `stripepod_flutter/lib/src/logic/subscription_controller.dart` |
+| Payment Element (web) | `stripepod_flutter/lib/src/widgets/web/payment_form_web.dart` |
+| Wallet settings | `stripepod_flutter/lib/src/wallet_config.dart` |
+| Create a PaymentIntent, read a payment | `stripepod_server/lib/src/pay_endpoint.dart` |
+| Subscription endpoints | `stripepod_server/lib/src/subscription_endpoint.dart` |
+| Calls to the Stripe API | `stripepod_server/lib/src/stripe/stripe_api_client.dart` |
+| Webhook route | `stripepod_server/lib/src/web/routes/stripe_webhook.dart` |
+| Signature check | `stripepod_server/lib/src/stripe/stripe_webhook_verifier.dart` |
+| Event handling | `stripepod_server/lib/src/stripe/stripe_webhook_functions.dart` |
+| Database tables | `stripepod_server/lib/src/model/payment.spy.yaml` and `subscription.spy.yaml` |
